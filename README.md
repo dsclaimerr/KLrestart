@@ -3,171 +3,240 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dsclaimerr/KLrestart/releases"><img src="https://img.shields.io/badge/Release-1.0.0-blue.svg" alt="Release 1.0.0"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
-  <a href="https://papermc.io"><img src="https://img.shields.io/badge/Paper-1.21.11-blue.svg" alt="Paper 1.21.11"></a>
-  <a href="https://purpurmc.org"><img src="https://img.shields.io/badge/Purpur-1.21.11-blue.svg" alt="Purpur 1.21.11"></a>
-  <a href="https://discord.gg/VPJNJWx2tW"><img src="https://img.shields.io/badge/Discord-Server-5865F2.svg?logo=discord" alt="Discord"></a>
+  <a href="https://github.com/dsclaimerr/KLrestart/releases"><img src="https://img.shields.io/github/v/release/dsclaimerr/KLrestart" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Paper%20%2F%20Purpur-1.21.11-blue" alt="Paper/Purpur 1.21.11">
+  <img src="https://img.shields.io/badge/Java-21-orange" alt="Java 21">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/dsclaimerr/KLrestart" alt="License"></a>
 </p>
 
 <p align="center">
-  <b><a href="#-русский">🇷🇺 Русский</a></b> · <b><a href="#-english">🇬🇧 English</a></b>
+  <b><a href="#русский">Русский</a></b> · <b><a href="#english">English</a></b>
 </p>
 
 ---
 
-## 🇷🇺 Русский
+## Русский
 
-**KLrestart** — лёгкий и высокопроизводительный плагин автоматического рестарта для серверов Paper / Purpur **1.21.11**.
+KLrestart перезапускает сервер по расписанию. По умолчанию — в 03:00 и 12:00 по Москве.
+Перед рестартом предупреждает игроков в чате, титле и звуком, потом выполняет `/restart`
+от консоли.
 
-### 📖 Возможности
+Paper / Purpur 1.21.11, Java 21. Внешних зависимостей нет, jar весит около 60 КБ.
 
-- **Высокая производительность** — один повторяющийся таск раз в 20 тиков с простыми `O(1)` сравнениями. Никаких тяжёлых циклов по игрокам и I/O на главном потоке.
-- **Надёжный планировщик** — расчёт слотов на `java.time`, устойчивый к переходам через полночь и сдвигам времени. Учёт `grace-period` при старте сервера.
-- **Чистые уведомления** — поддержка Чат, Title/Subtitle и звуковых оповещений. Настраиваемые пороги предупреждений и полная поддержка MiniMessage.
-- **Гибкая цепочка рестарта** — pre-команды (`save-all`) ➔ опциональный кик ➔ цепочка команд (`restart` ➔ `spigot:restart` ➔ `Bukkit.shutdown()`).
-- **Интеграции** — напрямую разрешения LuckPerms и опциональное расширение PlaceholderAPI (`%klrestart_next%`, `%klrestart_next_remaining%`, `%klrestart_next_seconds%`, `%klrestart_status%`).
-- **Публичный API для разработчиков** — доступ через `Bukkit.getServicesManager()` (`KLRestartApi`) + 3 кастомных Bukkit-события (`KLRestartPreRestartEvent`, `KLRestartWarningEvent`, `KLRestartCancelledEvent`).
+### Как это работает
 
-### ⚙️ Настройка рестарта
+Один повторяющийся таск раз в секунду сравнивает текущее время с ближайшим слотом — больше
+в фоне ничего не крутится. Расписание считается через `java.time`, поэтому переход через
+полночь и смена времени на машине не ломают отсчёт. Если сервер поднялся позже слота и
+опоздание больше `grace-period-minutes`, слот пропускается, а не догоняется.
 
-Для того чтобы сервер действительно **перезагружался**, а не просто выключался, необходимо:
+Слоты правятся прямо из игры и сразу пишутся в `config.yml`. Отменённые и отложенные слоты
+переживают перезапуск сервера.
 
-1. В файле `spigot.yml` установить путь к вашему стартовому скрипту:
+### Установка
+
+1. Положить jar в `plugins/`.
+2. Прописать в `spigot.yml` путь к стартовому скрипту:
    ```yaml
    settings:
      restart-script: ./start.sh
    ```
-2. Использовать зацикленный скрипт запуска (см. [samples/start.sh](samples/start.sh)):
+3. Запускать сервер скриптом с циклом — готовый лежит в [`samples/start.sh`](samples/start.sh):
    ```bash
+   #!/bin/sh
    while true; do
-       java -jar paper.jar nogui
-       echo "Перезапуск через 5 секунд..."
-       sleep 5
+     java -Xms4G -Xmx4G -jar purpur-1.21.11.jar nogui
+     echo "Restart in 5 seconds. Ctrl+C to cancel."
+     sleep 5
    done
    ```
-   Без этого команды `restart` и `spigot:restart` просто остановят сервер.
+   Не забыть `chmod +x start.sh`.
+4. Для русских сообщений поставить `language: ru` в `config.yml`.
 
-### 🖼 Скриншоты
+Шаги 2 и 3 обязательны. Без них и `restart`, и `spigot:restart` просто выключают сервер:
+в консоли будет `Startup script './start.sh' does not exist! Stopping server.`
+
+### Команды
+
+`/klrestart`, алиас `/klr`.
+
+| Команда | Что делает | Право |
+|---|---|---|
+| `/klr status` | ближайший слот, остаток, таймзона, состояние | `klrestart.status` |
+| `/klr now [confirm]` | рестарт сейчас, со словом подтверждения | `klrestart.now` |
+| `/klr cancel` | отменить ближайший слот | `klrestart.cancel` |
+| `/klr resume` | вернуть отменённые слоты | `klrestart.cancel` |
+| `/klr skip` | пропустить ближайший слот | `klrestart.cancel` |
+| `/klr delay 10m` | отложить ближайший слот | `klrestart.delay` |
+| `/klr schedule list` | список слотов | `klrestart.schedule` |
+| `/klr schedule add 04:30` | добавить слот | `klrestart.schedule` |
+| `/klr schedule remove 04:30` | удалить слот | `klrestart.schedule` |
+| `/klr schedule toggle 04:30` | включить/выключить слот | `klrestart.schedule` |
+| `/klr reload` | перечитать конфиги | `klrestart.reload` |
+| `/klr test 5m` | показать, как выглядит оповещение | `klrestart.admin` |
+
+`klrestart.status` и `klrestart.notify` есть у всех, остальные — у операторов.
+`klrestart.admin` выдаёт всё сразу. Права проверяются на каждый вызов без кэша, поэтому
+изменения в LuckPerms применяются сразу.
+
+### Конфиг
+
+Все ключи прокомментированы в самих файлах. Основное:
+
+- `language` — `en` или `ru`.
+- `time-zone`, `schedule` — таймзона и слоты (`time`, `enabled`, необязательные `weekdays` и свои `thresholds`).
+- `thresholds` — пороги предупреждений: `30m`, `15m`, `10m`, `5m`, `1m`, `30s`, `10s`, `5s`…`1s`.
+- `notifications.chat` — сообщения в чат.
+- `notifications.title` — титл и сабтитл; `fade-in`, `stay`, `fade-out` в тиках. Дефолт 2/13/4 — весь титл укладывается в секунду, чтобы отсчёт не наслаивался сам на себя.
+- `notifications.sound` — звук на каждом предупреждении: имя (`minecraft:block_note_block_pling`), `volume`, `pitch`. Отключается через `enabled: false`.
+- `restart.pre-commands`, `restart.chain`, `restart.kick`, `skip-when-empty` — что и в каком порядке выполняется перед рестартом.
+- `grace-period-minutes`, `delay-limit`, `confirm.timeout-seconds`, `debug`.
+
+Тексты — в `messages.yml` (en) и `messages_ru.yml` (ru), формат MiniMessage. Значения
+плейсхолдеров вставляются как текст, а не как разметка, так что через имя игрока или
+аргумент команды нельзя подсунуть свои теги. Битое значение в конфиге не роняет плагин:
+в лог уходит предупреждение, вместо значения берётся дефолт.
+
+### Скриншоты
 
 <p align="center">
   <img src="assets/chat_demo.png" alt="Предупреждение в чате" width="80%">
-  <br><em>Предупреждение в чате</em>
-</p>
-
-<p align="center">
+  <br>
   <img src="assets/title_demo.png" alt="Предупреждение в титле" width="70%">
-  <br><em>Предупреждение в титле</em>
-</p>
-
-<p align="center">
+  <br>
   <img src="assets/command_list_demo.png" alt="Список команд" width="45%">
-  <br><em>Список команд</em>
 </p>
 
-### ⌨️ Команды и разрешения
+### Для других плагинов
 
-- `/klrestart status` (`klrestart.status`) — посмотреть статус следующего запланированного рестарта.
-- `/klrestart now [confirm]` (`klrestart.now`) — немедленный ручной рестарт (с опциональным словом подтверждения).
-- `/klrestart cancel | resume | skip` (`klrestart.cancel`) — отменить, возобновить или пропустить запланированный слот.
-- `/klrestart delay <duration>` (`klrestart.delay`) — отложить следующий рестарт (например `10m`, `1h30m`).
-- `/klrestart schedule list | add | remove | toggle` (`klrestart.schedule`) — управлять слотами расписания динамически.
-- `/klrestart reload` (`klrestart.reload`) — перезагрузить конфигурацию.
-- `/klrestart test <threshold>` (`klrestart.admin`) — предпросмотр шаблонов уведомлений.
+PlaceholderAPI подключается сам, если установлен: `%klrestart_next%`,
+`%klrestart_next_remaining%`, `%klrestart_next_seconds%`, `%klrestart_status%`.
 
-### 📦 Установка и сборка
+Есть `KLRestartApi` через `Bukkit.getServicesManager()` и три события:
+`KLRestartWarningEvent`, `KLRestartPreRestartEvent` (отменяемое), `KLRestartCancelledEvent`.
 
-1. Скачайте `KLrestart-*.jar` со [страницы релизов](https://github.com/dsclaimerr/KLrestart/releases).
-2. Положите jar в папку `plugins/` вашего сервера.
-3. Перезапустите сервер.
+### Сборка
 
-Сборка из исходников:
+Нужен JDK 21.
 
 ```bash
 ./gradlew build
 ```
 
-Собранный jar появится в `build/libs/`.
+Jar появится в `build/libs/`.
 
 ---
 
-## 🇬🇧 English
+## English
 
-**KLrestart** is a lightweight, high-performance automated restart plugin for Paper / Purpur **1.21.11** servers.
+KLrestart restarts the server on a schedule — 03:00 and 12:00 Europe/Moscow by default.
+Players get chat, title and sound warnings, then the plugin runs `/restart` from the console.
 
-### 📖 Features
+Paper / Purpur 1.21.11, Java 21. No external dependencies, the jar is about 60 KB.
 
-- **High Performance** — exactly one repeating task every 20 ticks doing simple `O(1)` long comparisons. Zero heavy player loops per tick or main-thread I/O.
-- **Reliable Scheduler** — `java.time`-based slot calculator resilient to midnight crossovers and time shifts. Includes `grace-period` handling on server boot.
-- **Clean Notifications** — non-intrusive Chat, Title/Subtitle, and Sound notifications. Customizable warning thresholds and full MiniMessage support.
-- **Flexible Restart Chain** — pre-commands (`save-all`) ➔ optional kick ➔ command chain (`restart` ➔ `spigot:restart` ➔ `Bukkit.shutdown()`).
-- **Integrations** — direct LuckPerms permission handling and optional PlaceholderAPI expansion (`%klrestart_next%`, `%klrestart_next_remaining%`, `%klrestart_next_seconds%`, `%klrestart_status%`).
-- **Public Developer API** — accessible via `Bukkit.getServicesManager()` (`KLRestartApi`) + 3 custom Bukkit events (`KLRestartPreRestartEvent`, `KLRestartWarningEvent`, `KLRestartCancelledEvent`).
+### How it works
 
-### ⚙️ Restart Configuration
+A single repeating task runs once per second and compares the current time with the next
+slot. Nothing else runs in the background. Slots are calculated with `java.time`, so
+midnight crossovers and host clock changes don't break the countdown. If the server starts
+after a slot and the delay exceeds `grace-period-minutes`, the slot is skipped instead of
+being caught up.
 
-To ensure the server actually **restarts** instead of just stopping:
+Slots can be edited in game and are written straight to `config.yml`. Cancelled and delayed
+slots survive a server restart.
 
-1. Set the path to your startup script in `spigot.yml`:
+### Installation
+
+1. Drop the jar into `plugins/`.
+2. Point `spigot.yml` at your start script:
    ```yaml
    settings:
      restart-script: ./start.sh
    ```
-2. Use a looping startup script (see [samples/start.sh](samples/start.sh)):
+3. Run the server through a loop script — see [`samples/start.sh`](samples/start.sh):
    ```bash
+   #!/bin/sh
    while true; do
-       java -jar paper.jar nogui
-       echo "Restarting in 5 seconds..."
-       sleep 5
+     java -Xms4G -Xmx4G -jar purpur-1.21.11.jar nogui
+     echo "Restart in 5 seconds. Ctrl+C to cancel."
+     sleep 5
    done
    ```
-   Without this, both `restart` and `spigot:restart` commands will only stop the server.
+   Run `chmod +x start.sh`.
+4. Messages are English by default; `language: ru` switches to Russian.
 
-### 🖼 Screenshots
+Steps 2 and 3 are required. Without them both `restart` and `spigot:restart` only stop the
+server, logging `Startup script './start.sh' does not exist! Stopping server.`
+
+### Commands
+
+`/klrestart`, alias `/klr`.
+
+| Command | Description | Permission |
+|---|---|---|
+| `/klr status` | next slot, remaining time, zone, state | `klrestart.status` |
+| `/klr now [confirm]` | restart now, with a confirmation word | `klrestart.now` |
+| `/klr cancel` | cancel the next slot | `klrestart.cancel` |
+| `/klr resume` | restore cancelled slots | `klrestart.cancel` |
+| `/klr skip` | skip the next slot | `klrestart.cancel` |
+| `/klr delay 10m` | postpone the next slot | `klrestart.delay` |
+| `/klr schedule list` | list slots | `klrestart.schedule` |
+| `/klr schedule add 04:30` | add a slot | `klrestart.schedule` |
+| `/klr schedule remove 04:30` | remove a slot | `klrestart.schedule` |
+| `/klr schedule toggle 04:30` | enable/disable a slot | `klrestart.schedule` |
+| `/klr reload` | reload configs | `klrestart.reload` |
+| `/klr test 5m` | preview a notification | `klrestart.admin` |
+
+`klrestart.status` and `klrestart.notify` are granted to everyone, the rest to operators.
+`klrestart.admin` grants everything. Permissions are checked on every call without caching,
+so LuckPerms changes take effect immediately.
+
+### Config
+
+Every key is commented in the files themselves. The basics:
+
+- `language` — `en` or `ru`.
+- `time-zone`, `schedule` — zone and slots (`time`, `enabled`, optional `weekdays` and per-slot `thresholds`).
+- `thresholds` — warning thresholds: `30m`, `15m`, `10m`, `5m`, `1m`, `30s`, `10s`, `5s`…`1s`.
+- `notifications.chat` — chat messages.
+- `notifications.title` — title and subtitle; `fade-in`, `stay`, `fade-out` are in ticks. Defaults 2/13/4 keep the whole title inside one second so the countdown doesn't overlap itself.
+- `notifications.sound` — sound on every warning: name (`minecraft:block_note_block_pling`), `volume`, `pitch`. Set `enabled: false` to turn it off.
+- `restart.pre-commands`, `restart.chain`, `restart.kick`, `skip-when-empty` — what runs before the restart and in which order.
+- `grace-period-minutes`, `delay-limit`, `confirm.timeout-seconds`, `debug`.
+
+Texts live in `messages.yml` (en) and `messages_ru.yml` (ru), MiniMessage format. Placeholder
+values are inserted as plain text, not markup, so a player name or a command argument can't
+inject tags. An invalid config value never crashes the plugin: it logs a warning and falls
+back to the default.
+
+### Screenshots
 
 <p align="center">
   <img src="assets/chat_demo.png" alt="Chat warning" width="80%">
-  <br><em>Chat warning</em>
-</p>
-
-<p align="center">
+  <br>
   <img src="assets/title_demo.png" alt="Title warning" width="70%">
-  <br><em>Title warning</em>
-</p>
-
-<p align="center">
+  <br>
   <img src="assets/command_list_demo.png" alt="Command list" width="45%">
-  <br><em>Command list</em>
 </p>
 
-### ⌨️ Commands & Permissions
+### For other plugins
 
-- `/klrestart status` (`klrestart.status`) — view status of the next scheduled restart.
-- `/klrestart now [confirm]` (`klrestart.now`) — immediate manual restart (with optional confirmation word).
-- `/klrestart cancel | resume | skip` (`klrestart.cancel`) — cancel, resume, or skip the scheduled slot.
-- `/klrestart delay <duration>` (`klrestart.delay`) — postpone the next restart (e.g. `10m`, `1h30m`).
-- `/klrestart schedule list | add | remove | toggle` (`klrestart.schedule`) — manage schedule slots dynamically.
-- `/klrestart reload` (`klrestart.reload`) — reload configuration files.
-- `/klrestart test <threshold>` (`klrestart.admin`) — preview notification templates.
+PlaceholderAPI is hooked automatically when present: `%klrestart_next%`,
+`%klrestart_next_remaining%`, `%klrestart_next_seconds%`, `%klrestart_status%`.
 
-### 📦 Installation & Build
+There is `KLRestartApi` via `Bukkit.getServicesManager()` and three events:
+`KLRestartWarningEvent`, `KLRestartPreRestartEvent` (cancellable), `KLRestartCancelledEvent`.
 
-1. Download `KLrestart-*.jar` from the [Releases page](https://github.com/dsclaimerr/KLrestart/releases).
-2. Place the jar into your server's `plugins/` folder.
-3. Restart the server.
+### Building
 
-Building from source:
+JDK 21 required.
 
 ```bash
 ./gradlew build
 ```
 
-The compiled jar is produced in `build/libs/`.
+The jar lands in `build/libs/`.
 
 ---
 
-<p align="center">
-  💬 Join our <a href="https://discord.gg/VPJNJWx2tW">Discord server</a>
-</p>
-
-© 2026 KOTLAND. Licensed under the [Apache License 2.0](LICENSE).
+Made for KOTLAND. [Discord](https://discord.gg/VPJNJWx2tW) · Apache License 2.0
