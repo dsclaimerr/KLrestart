@@ -18,16 +18,35 @@
 
 ## 🇷🇺 Русский
 
-**KLrestart** — лёгкий, высокопроизводительный и production-ready плагин автоматического рестарта для серверов Paper / Purpur **1.21.11**.
+**KLrestart** — лёгкий и высокопроизводительный плагин автоматического рестарта для серверов Paper / Purpur **1.21.11**.
 
 ### 📖 Возможности
 
 - **Высокая производительность** — один повторяющийся таск раз в 20 тиков с простыми `O(1)` сравнениями. Никаких тяжёлых циклов по игрокам и I/O на главном потоке.
 - **Надёжный планировщик** — расчёт слотов на `java.time`, устойчивый к переходам через полночь и сдвигам времени. Учёт `grace-period` при старте сервера.
-- **Чистые уведомления** — только Чат и Title/Subtitle (без actionbar/bossbar/звуков). Настраиваемые пороги предупреждений и полная поддержка MiniMessage.
+- **Чистые уведомления** — поддержка Чат, Title/Subtitle и звуковых оповещений. Настраиваемые пороги предупреждений и полная поддержка MiniMessage.
 - **Гибкая цепочка рестарта** — pre-команды (`save-all`) ➔ опциональный кик ➔ цепочка команд (`restart` ➔ `spigot:restart` ➔ `Bukkit.shutdown()`).
 - **Интеграции** — напрямую разрешения LuckPerms и опциональное расширение PlaceholderAPI (`%klrestart_next%`, `%klrestart_next_remaining%`, `%klrestart_next_seconds%`, `%klrestart_status%`).
 - **Публичный API для разработчиков** — доступ через `Bukkit.getServicesManager()` (`KLRestartApi`) + 3 кастомных Bukkit-события (`KLRestartPreRestartEvent`, `KLRestartWarningEvent`, `KLRestartCancelledEvent`).
+
+### ⚙️ Настройка рестарта
+
+Для того чтобы сервер действительно **перезагружался**, а не просто выключался, необходимо:
+
+1. В файле `spigot.yml` установить путь к вашему стартовому скрипту:
+   ```yaml
+   settings:
+     restart-script: ./start.sh
+   ```
+2. Использовать зацикленный скрипт запуска (см. [samples/start.sh](samples/start.sh)):
+   ```bash
+   while true; do
+       java -jar paper.jar nogui
+       echo "Перезапуск через 5 секунд..."
+       sleep 5
+   done
+   ```
+   Без этого команды `restart` и `spigot:restart` просто остановят сервер.
 
 ### 🖼 Скриншоты
 
@@ -74,16 +93,35 @@
 
 ## 🇬🇧 English
 
-**KLrestart** is a lightweight, high-performance, production-ready automated restart plugin for Paper / Purpur **1.21.11** servers.
+**KLrestart** is a lightweight, high-performance automated restart plugin for Paper / Purpur **1.21.11** servers.
 
 ### 📖 Features
 
 - **High Performance** — exactly one repeating task every 20 ticks doing simple `O(1)` long comparisons. Zero heavy player loops per tick or main-thread I/O.
 - **Reliable Scheduler** — `java.time`-based slot calculator resilient to midnight crossovers and time shifts. Includes `grace-period` handling on server boot.
-- **Clean Notifications** — non-intrusive Chat and Title/Subtitle notifications only (no actionbar/bossbar/sounds). Customizable warning thresholds and full MiniMessage support.
+- **Clean Notifications** — non-intrusive Chat, Title/Subtitle, and Sound notifications. Customizable warning thresholds and full MiniMessage support.
 - **Flexible Restart Chain** — pre-commands (`save-all`) ➔ optional kick ➔ command chain (`restart` ➔ `spigot:restart` ➔ `Bukkit.shutdown()`).
 - **Integrations** — direct LuckPerms permission handling and optional PlaceholderAPI expansion (`%klrestart_next%`, `%klrestart_next_remaining%`, `%klrestart_next_seconds%`, `%klrestart_status%`).
 - **Public Developer API** — accessible via `Bukkit.getServicesManager()` (`KLRestartApi`) + 3 custom Bukkit events (`KLRestartPreRestartEvent`, `KLRestartWarningEvent`, `KLRestartCancelledEvent`).
+
+### ⚙️ Restart Configuration
+
+To ensure the server actually **restarts** instead of just stopping:
+
+1. Set the path to your startup script in `spigot.yml`:
+   ```yaml
+   settings:
+     restart-script: ./start.sh
+   ```
+2. Use a looping startup script (see [samples/start.sh](samples/start.sh)):
+   ```bash
+   while true; do
+       java -jar paper.jar nogui
+       echo "Restarting in 5 seconds..."
+       sleep 5
+   done
+   ```
+   Without this, both `restart` and `spigot:restart` commands will only stop the server.
 
 ### 🖼 Screenshots
 

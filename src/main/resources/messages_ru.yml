@@ -15,17 +15,17 @@
 # ============================================================================
 
 # Префикс, вешается на каждое сообщение в чате.
-prefix: "<gradient:#FFB74D:#FF5722>⚡</gradient> <bold><#FF7043>KLrestart</bold> <white>» "
+prefix: "<gradient:#FFB74D:#FF5722>⚡</gradient> <bold><#FF7043>KLrestart</#FF7043></bold> <white>»</white> "
 
 # --- Оповещения ---
 # Порог 10 секунд и меньше (финальный отсчёт):
-final: "<yellow>Рестарт через <bold><white>%seconds%</white></bold> с!"
-title-final-main: "<white><huge><bold>%seconds%</bold></huge>"
-title-final-sub: "<gray>до планового рестарта"
+final: "<yellow>Рестарт через</yellow> <bold><white>%seconds%</white></bold> с!"
+title-final-main: "<white><bold>%seconds%</bold></white>"
+title-final-sub: "<gray>до планового рестарта</gray>"
 # Остальные пороги:
 warning: "Планный рестарт через <bold><white>%remaining%</white></bold> (%time%)."
 title-main: "<white>Планный рестарт</white>"
-title-sub: "<gray>через %remaining% (%time%)"
+title-sub: "<gray>через %remaining% (%time%)</gray>"
 
 # --- Служебные события ---
 cancelled: "Планный рестарт (%time%, %date%) отменён."
@@ -56,7 +56,7 @@ status-none: "Плановых рестартов нет <gray>(расписан
 kick: "Сервер перезапускается. Возвращайся через минуту!"
 
 # --- Команды: ответы ---
-denied: "<red>Недостаточно прав <gray>(%node%)</gray>."
+denied: "<red>Недостаточно прав</red> <gray>(%node%)</gray>."
 unknown-sub: "Неизвестная подкоманда. Список: <white>/klrestart help</white>."
 need-arg: "Нужен аргумент: <white>%usage%</white>."
 usage:

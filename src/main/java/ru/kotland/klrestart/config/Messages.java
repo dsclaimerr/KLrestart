@@ -2,6 +2,8 @@ package ru.kotland.klrestart.config;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -76,11 +78,13 @@ public final class Messages {
      */
     public Component build(String key, Map<String, String> values) {
         String raw = get(key);
+        TagResolver.Builder builder = TagResolver.builder();
         for (Map.Entry<String, String> entry : values.entrySet()) {
-            raw = raw.replace("%" + entry.getKey() + "%", entry.getValue());
+            raw = raw.replace("%" + entry.getKey() + "%", "<" + entry.getKey() + ">");
+            builder.resolver(Placeholder.unparsed(entry.getKey(), entry.getValue()));
         }
         try {
-            return miniMessage.deserialize(raw);
+            return miniMessage.deserialize(raw, builder.build());
         } catch (Exception e) {
             return Component.text(raw);
         }

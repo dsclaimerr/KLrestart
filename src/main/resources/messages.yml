@@ -17,17 +17,17 @@
 # ============================================================================
 
 # Prefix prepended to every chat message.
-prefix: "<gradient:#FFB74D:#FF5722>⚡</gradient> <bold><#FF7043>KLrestart</bold> <white>» "
+prefix: "<gradient:#FFB74D:#FF5722>⚡</gradient> <bold><#FF7043>KLrestart</#FF7043></bold> <white>»</white> "
 
 # --- Notifications ---
 # Threshold of 10 seconds or less (final countdown):
-final: "<yellow>Restart in <bold><white>%seconds%</white></bold> s!"
-title-final-main: "<white><huge><bold>%seconds%</bold></huge>"
-title-final-sub: "<gray>scheduled restart"
+final: "<yellow>Restart in</yellow> <bold><white>%seconds%</white></bold> s!"
+title-final-main: "<white><bold>%seconds%</bold></white>"
+title-final-sub: "<gray>scheduled restart</gray>"
 # All other thresholds:
 warning: "Scheduled restart in <bold><white>%remaining%</white></bold> (%time%)."
 title-main: "<white>Scheduled restart</white>"
-title-sub: "<gray>in %remaining% (%time%)"
+title-sub: "<gray>in %remaining% (%time%)</gray>"
 
 # --- Service events ---
 cancelled: "Scheduled restart (%time%, %date%) has been cancelled."
@@ -58,7 +58,7 @@ status-none: "No scheduled restarts <gray>(empty or cancelled)</gray>. State: <w
 kick: "The server is restarting. Come back in a minute!"
 
 # --- Commands: replies ---
-denied: "<red>Insufficient permission <gray>(%node%)</gray>."
+denied: "<red>Insufficient permission</red> <gray>(%node%)</gray>."
 unknown-sub: "Unknown subcommand. List: <white>/klrestart help</white>."
 need-arg: "Argument required: <white>%usage%</white>."
 usage:

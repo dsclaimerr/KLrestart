@@ -55,7 +55,7 @@ thresholds:
   - 1s
 
 # ---------------------------------------------------------------------------
-# Notification channels. Chat and title/subtitle only — no actionbar or sounds.
+# Notification channels: chat, title/subtitle and sound. No actionbar/bossbar.
 # Each channel is enabled independently.
 # ---------------------------------------------------------------------------
 notifications:
@@ -63,10 +63,19 @@ notifications:
     enabled: true
   title:
     enabled: true
-    # Fades in ticks:
-    fade-in: 5
-    stay: 20
-    fade-out: 10
+    # All values are in ticks (20 ticks = 1 second). Sized so the whole title
+    # fits into one second — the final countdown fires every second, and a
+    # longer title would overlap with the next warning.
+    fade-in: 2
+    stay: 13
+    fade-out: 4
+  sound:
+    enabled: true
+    # Sound played at every warning (including the final 10s countdown).
+    # Any vanilla sound name; "minecraft:block_note_block_pling" is a soft beep.
+    sound: minecraft:block_note_block_pling
+    volume: 0.6
+    pitch: 1.0
 
 # ---------------------------------------------------------------------------
 # The restart itself
@@ -84,9 +93,11 @@ restart:
     enabled: false
 
   # Fallback chain: the first available command is executed.
-  # "restart" is available only if restart-command/restart-script is set in spigot.yml.
-  # "spigot:restart" — the stock Paper/Purpur command (works without a restart-script).
-  # You can add your own command (e.g. from a restart plugin).
+  # IMPORTANT: for the server to actually RESTART (not just stop), set
+  # `settings.restart-script` in spigot.yml to a looping script that starts the
+  # server again (see samples/start.sh). Without it, both "restart" and
+  # "spigot:restart" only stop the server. You can add your own command
+  # (e.g. from a restart plugin).
   chain:
     - restart
     - spigot:restart

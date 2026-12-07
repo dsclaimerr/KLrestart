@@ -37,6 +37,10 @@ public final class Config {
     public final int titleFadeIn;
     public final int titleStay;
     public final int titleFadeOut;
+    public final boolean soundEnabled;
+    public final String soundName;
+    public final double soundVolume;
+    public final double soundPitch;
     public final boolean kickEnabled;
     public final List<String> preCommands;
     public final int preDelayTicks;
@@ -55,6 +59,7 @@ public final class Config {
     Config(File file, int configVersion, ZoneId zone, int gracePeriodSeconds,
            List<Slot> slots, List<Long> globalThresholds,
            boolean chatEnabled, boolean titleEnabled, int titleFadeIn, int titleStay, int titleFadeOut,
+           boolean soundEnabled, String soundName, double soundVolume, double soundPitch,
            boolean kickEnabled, List<String> preCommands, int preDelayTicks,
            List<String> restartChain, boolean finalShutdown, int chainDelayTicks,
            boolean skipWhenEmpty, boolean confirmEnabled, String confirmWord, int confirmTimeoutSec,
@@ -70,6 +75,10 @@ public final class Config {
         this.titleFadeIn = titleFadeIn;
         this.titleStay = titleStay;
         this.titleFadeOut = titleFadeOut;
+        this.soundEnabled = soundEnabled;
+        this.soundName = soundName;
+        this.soundVolume = soundVolume;
+        this.soundPitch = soundPitch;
         this.kickEnabled = kickEnabled;
         this.preCommands = List.copyOf(preCommands);
         this.preDelayTicks = preDelayTicks;
@@ -182,9 +191,13 @@ public final class Config {
 
         boolean chatEnabled = yaml.getBoolean("notifications.chat.enabled", true);
         boolean titleEnabled = yaml.getBoolean("notifications.title.enabled", true);
-        int titleFadeIn = positiveInt(yaml, "notifications.title.fade-in", 5);
-        int titleStay = positiveInt(yaml, "notifications.title.stay", 20);
-        int titleFadeOut = positiveInt(yaml, "notifications.title.fade-out", 10);
+        int titleFadeIn = positiveInt(yaml, "notifications.title.fade-in", 2);
+        int titleStay = positiveInt(yaml, "notifications.title.stay", 13);
+        int titleFadeOut = positiveInt(yaml, "notifications.title.fade-out", 4);
+        boolean soundEnabled = yaml.getBoolean("notifications.sound.enabled", true);
+        String soundName = yaml.getString("notifications.sound.sound", "minecraft:block_note_block_pling");
+        double soundVolume = yaml.getDouble("notifications.sound.volume", 0.6);
+        double soundPitch = yaml.getDouble("notifications.sound.pitch", 1.0);
 
         boolean kickEnabled = yaml.getBoolean("restart.kick.enabled", false);
         List<String> preCommands = sanitizeStringList(yaml.getStringList("restart.pre-commands"),
@@ -214,6 +227,7 @@ public final class Config {
 
         return new Config(file, configVersion, zone, gracePeriodSeconds, slots, globalThresholds,
                 chatEnabled, titleEnabled, titleFadeIn, titleStay, titleFadeOut,
+                soundEnabled, soundName, soundVolume, soundPitch,
                 kickEnabled, preCommands, preDelayTicks, restartChain, finalShutdown, chainDelayTicks,
                 skipWhenEmpty, confirmEnabled, confirmWord, confirmTimeoutSec, delayLimitSec, debug,
                 language);

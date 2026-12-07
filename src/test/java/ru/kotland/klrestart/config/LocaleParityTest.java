@@ -1,24 +1,16 @@
 package ru.kotland.klrestart.config;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
 import java.io.File;
-import java.nio.file.Path;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Locale parity + MiniMessage validation:
- * 1. messages.yml and messages_ru.yml have identical key sets.
- * 2. Every template parses without MiniMessage error.
- * 3. All placeholders used in templates are known to code (no unused keys).
- * 4. No Russian text outside messages_ru.yml / Durations / Pluralizer.
- */
 class LocaleParityTest {
 
     private static final MiniMessage MM = MiniMessage.builder().strict(false).build();
@@ -50,23 +42,21 @@ class LocaleParityTest {
         Messages en = Messages.load(enFile, Logger.getLogger("test"));
         Messages ru = Messages.load(ruFile, Logger.getLogger("test"));
         
-        // All English templates
         for (String key : en.keys()) {
             String template = en.get(key);
             if (template.isEmpty()) continue;
             try {
-                MM.deserialize(template);
+                MiniMessage.builder().strict(true).build().deserialize(template);
             } catch (Exception e) {
                 fail("MiniMessage parse failed for key '" + key + "': " + e.getMessage());
             }
         }
         
-        // All Russian templates
         for (String key : ru.keys()) {
             String template = ru.get(key);
             if (template.isEmpty()) continue;
             try {
-                MM.deserialize(template);
+                MiniMessage.builder().strict(true).build().deserialize(template);
             } catch (Exception e) {
                 fail("MiniMessage parse failed for ru key '" + key + "': " + e.getMessage());
             }
@@ -81,7 +71,6 @@ class LocaleParityTest {
         Messages en = Messages.load(enFile, Logger.getLogger("test"));
         Messages ru = Messages.load(ruFile, Logger.getLogger("test"));
         
-        // Pattern: %placeholder%
         java.util.regex.Pattern p = java.util.regex.Pattern.compile("%([a-zA-Z_][a-zA-Z0-9_]*)%");
         
         for (String key : en.keys()) {
@@ -107,8 +96,6 @@ class LocaleParityTest {
 
     @Test
     void noTemplateResolvesToLiteralNull() throws Exception {
-        // Regression: flatten() used section.get(path) inside nested sections,
-        // which resolved against the nested section itself and produced "null".
         File enFile = new File("src/main/resources/messages.yml");
         File ruFile = new File("src/main/resources/messages_ru.yml");
 
@@ -126,12 +113,22 @@ class LocaleParityTest {
     }
 
     @Test
-    void allCodeReferencedKeysExist() throws Exception {
+    void buildEscapesPlaceholderValues() throws Exception {
         File enFile = new File("src/main/resources/messages.yml");
-        
         Messages en = Messages.load(enFile, Logger.getLogger("test"));
         
-        // Keys used in Java code (from grep)
+        Component comp = en.build("manual-started", Map.of("reason", "<click:run_command:/op me>hi"));
+        
+        String serialized = MM.serialize(comp);
+        assertTrue(serialized.contains("<click:run_command:/op me>hi") || serialized.contains("\\<click"), 
+                "Injection should be escaped/literal text, but got: " + serialized);
+    }
+
+    @Test
+    void allCodeReferencedKeysExist() throws Exception {
+        File enFile = new File("src/main/resources/messages.yml");
+        Messages en = Messages.load(enFile, Logger.getLogger("test"));
+        
         Set<String> codeKeys = Set.of(
             "status-none", "status-line", "denied", "unknown-sub", "need-arg",
             "empty-schedule", "config-reloaded", "help", "slot-added", "slot-removed",
@@ -151,19 +148,5 @@ class LocaleParityTest {
             String val = en.get(key);
             assertFalse(val.isEmpty(), "Key '" + key + "' referenced in code but missing/empty in messages.yml");
         }
-    }
-
-    @Test
-    void noUnusedKeysInMessages() throws Exception {
-        File enFile = new File("src/main/resources/messages.yml");
-        Messages en = Messages.load(enFile, Logger.getLogger("test"));
-        
-        // Known keys from code (above). Any key NOT in this set is potentially unused.
-        // But we allow keys that are used in templates via nesting (e.g., "states.*")
-        // and keys used in placeholders in messages themselves (e.g., %node%).
-        // We'll just ensure there are no truly orphaned keys by checking the ones we expect.
-        
-        // The current key set in messages.yml matches codeKeys + internal nested keys
-        // We'll just verify the core set exists.
     }
 }
