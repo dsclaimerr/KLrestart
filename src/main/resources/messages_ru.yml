@@ -1,0 +1,97 @@
+# ============================================================================
+# KLrestart — все тексты (русский). Пример локализации.
+# Включается через language: ru в config.yml.
+# MiniMessage: https://docs.papermc.io/paper/dev/api/manipulating-text
+#
+# Плейсхолдеры (подставляются в момент отправки):
+#   %time%      — время слота (HH:mm в таймзоне)
+#   %remaining% — остаток словами с русским склонением ("1 минута", "27 минут")
+#   %seconds%   — остаток в секундах (число)
+#   %delay%     — отложенное время в сокращённом виде ("1 ч 30 мин", "45 с")
+#   %date%      — дата слота (dd.MM)
+#   %reason%    — причина/контекст (например, имя игрока, запустившего /now)
+#   %count%     — количество слотов (список расписания)
+#   %days%      — дни недели слота ("каждый день" / "monday, wednesday")
+# ============================================================================
+
+# Префикс, вешается на каждое сообщение в чате.
+prefix: "<gradient:#FFB74D:#FF5722>⚡</gradient> <bold><#FF7043>KLrestart</bold> <white>» "
+
+# --- Оповещения ---
+# Порог 10 секунд и меньше (финальный отсчёт):
+final: "<yellow>Рестарт через <bold><white>%seconds%</white></bold> с!"
+title-final-main: "<white><huge><bold>%seconds%</bold></huge>"
+title-final-sub: "<gray>до планового рестарта"
+# Остальные пороги:
+warning: "Планный рестарт через <bold><white>%remaining%</white></bold> (%time%)."
+title-main: "<white>Планный рестарт</white>"
+title-sub: "<gray>через %remaining% (%time%)"
+
+# --- Служебные события ---
+cancelled: "Планный рестарт (%time%, %date%) отменён."
+resumed: "Планный рестарт (%time%, %date%) снова в расписании."
+resumed-none: "Отменённые слоты восстановлены, но в расписании нет будущих слотов."
+skipped: "Рестарт (%time%, %date%) пропущен — сервер был запущен после его времени."
+skipped-manual: "Слот (%time%, %date%) пропущен по команде."
+delayed: "Планный рестарт отложен на %delay%, теперь: %time% (%date%)."
+manual-started: "Рестарт запущен вручную <gray>(%reason%)</gray>."
+late-started: "Рестарт запускается с опозданием <gray>(слот %time%, %date%)</gray>."
+confirm-prompt: "Подтвердите: <bold><white>/klrestart now %word%</white></bold> <gray>(в течение %seconds% с)</gray>."
+confirm-done: "Подтверждено — рестарт запускается."
+confirm-expired: "Подтверждение устарело, рестарт не запускался."
+confirm-wrong: "Неверное слово подтверждения."
+config-reloaded: "Конфигурация KLrestart перезагружена."
+empty-schedule: "Расписание пустое. Добавьте слот: <white>/klrestart schedule add HH:mm</white>."
+already-restarting: "Рестарт уже идёт — дождитесь завершения."
+nothing-to-cancel: "Нечего отменять: ближайших слотов нет."
+nothing-to-resume: "Отменённых слотов нет."
+nothing-to-skip: "Нечего пропускать: ближайших слотов нет."
+nothing-to-delay: "Нечего откладывать: ближайших слотов нет."
+
+# --- /klrestart status ---
+status-line: "Ближайший: <bold><white>%time%</white></bold> <gray>(%date%)</gray>, через <white>%remaining%</white>. Таймзона: <white>%zone%</white>. Состояние: <white>%state%</white>."
+status-none: "Плановых рестартов нет <gray>(расписание пусто или отменено)</gray>. Состояние: <white>%state%</white>."
+
+# --- Кик перед рестартом ---
+kick: "Сервер перезапускается. Возвращайся через минуту!"
+
+# --- Команды: ответы ---
+denied: "<red>Недостаточно прав <gray>(%node%)</gray>."
+unknown-sub: "Неизвестная подкоманда. Список: <white>/klrestart help</white>."
+need-arg: "Нужен аргумент: <white>%usage%</white>."
+usage:
+  delay: "Отложить ближайший слот: <white>/klrestart delay 10m</white>"
+  schedule: "Расписание: <white>/klrestart schedule list|add HH:mm|remove HH:mm|toggle HH:mm</white>"
+  test: "Предпросмотр оповещения: <white>/klrestart test 5m</white>"
+help: |
+  <white>Команды:</white>
+  <dark_gray> - status</dark_gray> — ближайший слот, остаток, состояние
+  <dark_gray> - now</dark_gray> — немедленный рестарт <gray>(подтверждение по word)</gray>
+  <dark_gray> - cancel / resume / skip</dark_gray> — отмена, возврат, пропуск слота
+  <dark_gray> - delay 10m</dark_gray> — отложить ближайший слот <gray>(лимит в конфиге)</gray>
+  <dark_gray> - schedule list|add|remove|toggle</dark_gray> — правка расписания
+  <dark_gray> - reload</dark_gray> — перечитать конфиги
+  <dark_gray> - test 5m</dark_gray> — показать, как выглядит оповещение
+  <dark_gray> - help</dark_gray> — этот список
+slot-added: "Слот %time% добавлен в расписание."
+slot-removed: "Слот %time% удалён из расписания."
+slot-toggled: "Слот %time% теперь <white>%state%</white>."
+slot-exists: "Слот %time% уже есть в расписании."
+slot-missing: "Слота %time% в расписании нет."
+slot-invalid-time: "<red>Неверное время (нужно HH:mm): </red><white>%time%</white>"
+slot-list: "Расписание — <white>%count%</white> слот(ов):"
+slot-line: " • <white>%time%</white> <gray>(%state%, %days%)</gray>"
+state-enabled: "включён"
+state-disabled: "выключен"
+days-all: "каждый день"
+delay-too-long: "<red>Лимит откладывания: %limit%. </red>"
+delayed-ok: "Ближайший слот отложен на %delay% <gray>(теперь %time%)</gray>."
+test-sent: "Шаблон порога %threshold% показан."
+
+# --- Состояния (%state%, %klrestart_status%) ---
+states:
+  idle: "ожидание"
+  counting: "обратный отсчёт"
+  pending-confirm: "ожидание подтверждения"
+  restarting: "идёт рестарт"
+  no-schedule: "нет расписания"

@@ -1,0 +1,99 @@
+# ============================================================================
+# KLrestart — all texts (English, default)
+# MiniMessage support: https://docs.papermc.io/paper/dev/api/manipulating-text
+#
+# Placeholders (substituted at send time):
+#   %time%      — slot time (HH:mm in the configured time zone)
+#   %remaining% — remaining time in words ("1 hour 30 minutes", "45 seconds")
+#   %seconds%   — remaining time in seconds (number)
+#   %delay%     — delay in compact form ("1 h 30 m", "45 s")
+#   %date%      — slot date (dd.MM)
+#   %reason%    — reason/context (e.g. the player who ran /now)
+#   %count%     — number of slots (schedule list)
+#   %days%      — slot weekdays ("all days" / "monday, wednesday")
+#
+# To localize: set language: ru in config.yml to load messages_ru.yml,
+# or add your own language file.
+# ============================================================================
+
+# Prefix prepended to every chat message.
+prefix: "<gradient:#FFB74D:#FF5722>⚡</gradient> <bold><#FF7043>KLrestart</bold> <white>» "
+
+# --- Notifications ---
+# Threshold of 10 seconds or less (final countdown):
+final: "<yellow>Restart in <bold><white>%seconds%</white></bold> s!"
+title-final-main: "<white><huge><bold>%seconds%</bold></huge>"
+title-final-sub: "<gray>scheduled restart"
+# All other thresholds:
+warning: "Scheduled restart in <bold><white>%remaining%</white></bold> (%time%)."
+title-main: "<white>Scheduled restart</white>"
+title-sub: "<gray>in %remaining% (%time%)"
+
+# --- Service events ---
+cancelled: "Scheduled restart (%time%, %date%) has been cancelled."
+resumed: "Scheduled restart (%time%, %date%) is back on schedule."
+resumed-none: "Cancelled slots restored, but schedule has no future slots."
+skipped: "Restart (%time%, %date%) was skipped — the server started after its time."
+skipped-manual: "Slot (%time%, %date%) was skipped by command."
+delayed: "Scheduled restart delayed by %delay%, now: %time% (%date%)."
+manual-started: "Restart started manually <gray>(%reason%)</gray>."
+late-started: "Restart running late <gray>(slot %time%, %date%)</gray>."
+confirm-prompt: "Confirm: <bold><white>/klrestart now %word%</white></bold> <gray>(within %seconds% s)</gray>."
+confirm-done: "Confirmed — restart is starting."
+confirm-expired: "Confirmation expired, no restart was started."
+confirm-wrong: "Wrong confirmation word."
+config-reloaded: "KLrestart configuration reloaded."
+empty-schedule: "Schedule is empty. Add a slot: <white>/klrestart schedule add HH:mm</white>."
+already-restarting: "A restart is already in progress — wait for it to finish."
+nothing-to-cancel: "Nothing to cancel: there are no upcoming slots."
+nothing-to-resume: "There are no cancelled slots."
+nothing-to-skip: "Nothing to skip: there are no upcoming slots."
+nothing-to-delay: "Nothing to delay: there are no upcoming slots."
+
+# --- /klrestart status ---
+status-line: "Next: <bold><white>%time%</white></bold> <gray>(%date%)</gray>, in <white>%remaining%</white>. Time zone: <white>%zone%</white>. State: <white>%state%</white>."
+status-none: "No scheduled restarts <gray>(empty or cancelled)</gray>. State: <white>%state%</white>."
+
+# --- Kick before restart ---
+kick: "The server is restarting. Come back in a minute!"
+
+# --- Commands: replies ---
+denied: "<red>Insufficient permission <gray>(%node%)</gray>."
+unknown-sub: "Unknown subcommand. List: <white>/klrestart help</white>."
+need-arg: "Argument required: <white>%usage%</white>."
+usage:
+  delay: "Delay the next slot: <white>/klrestart delay 10m</white>"
+  schedule: "Schedule: <white>/klrestart schedule list|add HH:mm|remove HH:mm|toggle HH:mm</white>"
+  test: "Preview a notification: <white>/klrestart test 5m</white>"
+help: |
+  <white>Commands:</white>
+  <dark_gray> - status</dark_gray> — next slot, remaining time, state
+  <dark_gray> - now</dark_gray> — restart now <gray>(word confirmation)</gray>
+  <dark_gray> - cancel / resume / skip</dark_gray> — cancel, restore, skip slot
+  <dark_gray> - delay 10m</dark_gray> — delay the next slot <gray>(limit in config)</gray>
+  <dark_gray> - schedule list|add|remove|toggle</dark_gray> — edit the schedule
+  <dark_gray> - reload</dark_gray> — reload configuration
+  <dark_gray> - test 5m</dark_gray> — preview a notification
+  <dark_gray> - help</dark_gray> — this list
+slot-added: "Slot %time% added to the schedule."
+slot-removed: "Slot %time% removed from the schedule."
+slot-toggled: "Slot %time% is now <white>%state%</white>."
+slot-exists: "Slot %time% already exists."
+slot-missing: "Slot %time% is not in the schedule."
+slot-invalid-time: "<red>Invalid time (HH:mm expected): </red><white>%time%</white>"
+slot-list: "Schedule — <white>%count%</white> slot(s):"
+slot-line: " • <white>%time%</white> <gray>(%state%, %days%)</gray>"
+state-enabled: "enabled"
+state-disabled: "disabled"
+days-all: "all days"
+delay-too-long: "<red>Delay limit is %limit%. </red>"
+delayed-ok: "Next slot delayed by %delay% <gray>(now %time%)</gray>."
+test-sent: "Preview of threshold %threshold% sent."
+
+# --- States (%state%, %klrestart_status%) ---
+states:
+  idle: "waiting"
+  counting: "countdown"
+  pending-confirm: "awaiting confirmation"
+  restarting: "restarting"
+  no-schedule: "no schedule"

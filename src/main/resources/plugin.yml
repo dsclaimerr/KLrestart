@@ -1,0 +1,49 @@
+name: KLrestart
+version: ${version}
+main: ru.kotland.klrestart.KLrestartPlugin
+api-version: '1.21'
+description: Lightweight scheduled auto-restart plugin with chat/title notifications.
+author: KOTLAND
+website: https://github.com/dsclaimerr/KLrestart
+
+# PAPI — optional; without it the plugin still works, just without the expansion.
+softdepend: [PlaceholderAPI]
+
+commands:
+  klrestart:
+    description: Manage scheduled restarts.
+    aliases: [klr]
+
+permissions:
+  klrestart.admin:
+    description: Full access to all KLrestart commands.
+    default: op
+    children:
+      klrestart.status: true
+      klrestart.notify: true
+      klrestart.now: true
+      klrestart.cancel: true
+      klrestart.delay: true
+      klrestart.schedule: true
+      klrestart.reload: true
+  klrestart.status:
+    description: View the status of the next scheduled restart.
+    default: true
+  klrestart.notify:
+    description: Receive restart notifications in chat and title.
+    default: true
+  klrestart.now:
+    description: Start a restart immediately.
+    default: op
+  klrestart.cancel:
+    description: Cancel / resume / skip the next scheduled restart.
+    default: op
+  klrestart.delay:
+    description: Delay the next scheduled restart.
+    default: op
+  klrestart.schedule:
+    description: Edit the schedule (list/add/remove/toggle).
+    default: op
+  klrestart.reload:
+    description: Reload KLrestart configuration.
+    default: op

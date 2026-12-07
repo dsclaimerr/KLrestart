@@ -1,0 +1,115 @@
+# ============================================================================
+# KLrestart — configuration
+# All values below are defaults. An invalid value never crashes the plugin:
+# the log gets a warning and the default is substituted.
+# ============================================================================
+
+# Config structure version. On update the plugin auto-fills missing keys.
+config-version: 1
+
+# Message language. Supported: en (default), ru.
+# The plugin loads messages.yml (en) or messages_ru.yml (ru) accordingly.
+# A language file that doesn't exist in the data folder is copied from the jar.
+language: en
+
+# Schedule time zone (Java ID from the tz database). Default: Europe/Moscow.
+# Examples: Europe/Moscow, Europe/Berlin, UTC.
+# If the value is invalid — warning in the log, Europe/Moscow is used.
+time-zone: Europe/Moscow
+
+# How many minutes after a slot's time a restart may still run "late".
+# If the server started after the slot and the lag exceeds this — the slot is skipped.
+grace-period-minutes: 5
+
+# ---------------------------------------------------------------------------
+# Schedule. Each slot:
+#   time     — HH:mm (24h), restart start time
+#   enabled  — true/false
+#   weekdays — (optional) list of days: monday..saturday, sunday.
+#               Omitted/empty — every day.
+#   thresholds — (optional) its own threshold set for this slot.
+#               Formats: 30m, 45s, 1h30m. Omitted — global thresholds.
+# ---------------------------------------------------------------------------
+schedule:
+  - time: "03:00"
+    enabled: true
+  - time: "12:00"
+    enabled: true
+
+# Global warning thresholds. Formats: 30m, 45s, 1h30m, 2h.
+# Sorted automatically; the final countdown ticks per second (5s, 4s ... 1s).
+# A threshold of 10 seconds or less uses the final/final-title templates,
+# the rest use warning/title.
+thresholds:
+  - 30m
+  - 15m
+  - 10m
+  - 5m
+  - 1m
+  - 30s
+  - 10s
+  - 5s
+  - 4s
+  - 3s
+  - 2s
+  - 1s
+
+# ---------------------------------------------------------------------------
+# Notification channels. Chat and title/subtitle only — no actionbar or sounds.
+# Each channel is enabled independently.
+# ---------------------------------------------------------------------------
+notifications:
+  chat:
+    enabled: true
+  title:
+    enabled: true
+    # Fades in ticks:
+    fade-in: 5
+    stay: 20
+    fade-out: 10
+
+# ---------------------------------------------------------------------------
+# The restart itself
+# ---------------------------------------------------------------------------
+restart:
+  # Commands executed in the console before restart (e.g. save-all).
+  pre-commands:
+    - save-all
+  # Delay (in ticks) between the end of pre-commands and the next step.
+  pre-delay-ticks: 20
+
+  # Kick all players before restart. Off by default — safer for a public
+  # plugin; enable it for your own server. Text — in the messages file (kick).
+  kick:
+    enabled: false
+
+  # Fallback chain: the first available command is executed.
+  # "restart" is available only if restart-command/restart-script is set in spigot.yml.
+  # "spigot:restart" — the stock Paper/Purpur command (works without a restart-script).
+  # You can add your own command (e.g. from a restart plugin).
+  chain:
+    - restart
+    - spigot:restart
+    # - myplugin:restart
+  # If no command is found — clean JVM shutdown (Bukkit.shutdown()).
+  final-shutdown: true
+  # Delay (in ticks) between kick and the restart command.
+  chain-delay-ticks: 40
+
+  # Skip the restart when the server has zero players (the slot is marked skipped).
+  skip-when-empty: false
+
+# ---------------------------------------------------------------------------
+# Confirmation for /klrestart now
+# ---------------------------------------------------------------------------
+confirm:
+  enabled: true
+  word: confirm
+  # The exact word must be passed in the second command; the confirmation lives N seconds.
+  timeout-seconds: 30
+
+# Maximum duration for /klrestart delay (formats: 30m, 1h30m).
+delay-limit: 2h
+
+# Log every scheduler tick in debug mode.
+debug: false
