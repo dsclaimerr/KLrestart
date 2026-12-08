@@ -2,7 +2,7 @@ name: KLrestart
 version: ${version}
 main: ru.kotland.klrestart.KLrestartPlugin
 api-version: '1.21'
-description: Lightweight scheduled auto-restart plugin with chat/title notifications.
+description: Lightweight scheduled auto-restart plugin with chat/title/sound notifications.
 author: KOTLAND
 website: https://github.com/dsclaimerr/KLrestart
 
@@ -30,7 +30,7 @@ permissions:
     description: View the status of the next scheduled restart.
     default: true
   klrestart.notify:
-    description: Receive restart notifications in chat and title.
+    description: Receive restart notifications in chat, title and sound.
     default: true
   klrestart.now:
     description: Start a restart immediately.

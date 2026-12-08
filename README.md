@@ -30,7 +30,7 @@ Paper / Purpur 1.21.11, Java 21. Внешних зависимостей нет,
 в фоне ничего не крутится. Расписание считается через `java.time`, поэтому переход через
 полночь и смена времени на машине не ломают отсчёт.
 
-Слоты правятся прямо из игры и сразу пишутся в `config.yml`. Отменённые и отложенные слоты
+Слоты правятся прямо из игры и сразу пишутся в `config.yml`. Отменённые слоты
 переживают перезапуск сервера.
 
 ### Установка
@@ -140,8 +140,8 @@ A single repeating task runs once per second and compares the current time with 
 slot. Nothing else runs in the background. Slots are calculated with `java.time`, so
 midnight crossovers and host clock changes don't break the countdown.
 
-Slots can be edited in game and are written straight to `config.yml`. Cancelled and delayed
-slots survive a server restart.
+Slots can be edited in game and are written straight to `config.yml`. Cancelled slots
+survive a server restart.
 
 ### Installation
 
