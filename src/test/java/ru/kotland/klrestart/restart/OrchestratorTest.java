@@ -42,8 +42,8 @@ import static org.mockito.Mockito.*;
 
 /**
  * Orchestrator integration tests using MockBukkit.
- * Covers: grace period, midnight crossover, clock rewind, one-shot fire, cancel/skip/delay/limit,
- * empty schedule, config migration, state cleanup.
+ * Covers: no catch-up on boot (missed slots are ignored), midnight crossover, clock rewind,
+ * one-shot fire, cancel/skip/delay/limit, empty schedule, config migration, state cleanup.
  */
 class OrchestratorTest {
 
@@ -78,7 +78,6 @@ class OrchestratorTest {
             config-version: 1
             language: en
             time-zone: Europe/Moscow
-            grace-period-minutes: 5
             schedule:
               - time: "03:00"
                 enabled: true
@@ -143,7 +142,6 @@ class OrchestratorTest {
             skipped-manual: "Slot (%time%, %date%) was skipped by command."
             delayed: "Scheduled restart delayed by %delay%, now: %time% (%date%)."
             manual-started: "Restart started manually <gray>(%reason%)</gray>."
-            late-started: "Restart running late <gray>(slot %time%, %date%)</gray>."
             confirm-prompt: "Confirm: <bold><white>/klrestart now %word%</white></bold> <gray>(within %seconds% s)</gray>."
             confirm-done: "Confirmed — restart is starting."
             confirm-expired: "Confirmation expired, no restart was started."
@@ -287,35 +285,77 @@ class OrchestratorTest {
         return (boolean) confirmNowMethod.invoke(orchestrator, word, reason);
     }
 
+    // ----------------------------------------------------------------------
+    // Boot / catch-up regression: init() (enable or /klr reload) must never
+    // start a restart for slots that passed while the server was down.
+    // ----------------------------------------------------------------------
+
     @Test
-    void gracePeriodMissedSlotOutsideGraceSkipped() throws Exception {
-        // Server starts at 03:07, slot was at 03:00, lag = 7 min (420 sec), grace = 5 min (300 sec) -> outside grace
-        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 3, 7, 0, 0, MOW);
-        long nowSec = start.toEpochSecond();
+    void initAfterMissedSlotDoesNotRestartAndPlansNextFuture() throws Exception {
+        // Server boots at 03:00:40, 40 s after the 03:00 slot: no late restart,
+        // no "skipped" mark, no notification — the plan points at the next future slot.
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 3, 0, 40, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
 
-        initOrchestrator(nowSec);
-
-        // Should be COUNTING (next slot is 12:00 today) and skipped notification sent
         assertEquals(Orchestrator.Phase.COUNTING, getPhase());
-        verify(mockNotifier).oneShot(eq("skipped"), any(Map.class));
+        SlotPlanner.NextSlot plan = getPlan();
+        assertEquals("12:00", plan.slot().label());
+        assertEquals(LocalDate.of(2026, 12, 9), plan.slotDate());
+        verifyNoInteractions(mockNotifier);
+        assertTrue(testState.skipped().isEmpty(), "missed slot must not be marked skipped");
+        assertTrue(testState.cancelled().isEmpty());
     }
 
     @Test
-    void gracePeriodMissedSlotWithinGraceStartsLateRestart() throws Exception {
-        // Modify config grace period to 10 minutes (600 sec)
-        Field graceField = Config.class.getDeclaredField("gracePeriodSeconds");
-        graceField.setAccessible(true);
-        graceField.set(testConfig, 600);
+    void repeatedInitDoesNotRestart() throws Exception {
+        // Repeated boots (or /klr reload) minutes past the 03:00 slot: every init()
+        // only re-plans the next future slot and never starts a restart.
+        ZonedDateTime first = ZonedDateTime.of(2026, 12, 9, 3, 4, 0, 0, MOW);
+        ZonedDateTime second = ZonedDateTime.of(2026, 12, 9, 3, 4, 30, 0, MOW);
+        initOrchestrator(first.toEpochSecond());
+        initOrchestrator(second.toEpochSecond());
 
-        // Server starts at 03:07, slot was at 03:00, lag = 7 min (420 sec), grace = 600 sec -> within grace
-        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 3, 7, 0, 0, MOW);
-        long nowSec = start.toEpochSecond();
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+        assertEquals("12:00", getPlan().slot().label());
+        verifyNoInteractions(mockNotifier);
+        assertTrue(testState.skipped().isEmpty());
+    }
 
-        initOrchestrator(nowSec);
+    @Test
+    void scheduledSlotAtEpochFiresExactlyOnce() throws Exception {
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 2, 59, 55, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals("03:00", getPlan().slot().label());
 
-        // Should start RESTARTING (late)
+        long slotEpoch = ZonedDateTime.of(2026, 12, 9, 3, 0, 0, 0, MOW).toEpochSecond();
+        onTick(slotEpoch); // tick exactly at the slot's epoch
         assertEquals(Orchestrator.Phase.RESTARTING, getPhase());
-        verify(mockNotifier).oneShot(eq("late-started"), any(Map.class));
+
+        // Later ticks must not fire a second time or re-plan the slot.
+        onTick(slotEpoch + 5);
+        onTick(slotEpoch + 30);
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase());
+        assertEquals("03:00", getPlan().slot().label());
+        verify(mockNotifier, never()).oneShot(eq("skipped"), any(Map.class));
+    }
+
+    @Test
+    void requestNowDoesNotConsumeFutureSlot() throws Exception {
+        // /klr now must not mark, cancel or skip the scheduled 12:00 slot: after the
+        // manual restart the plan still points at it and no state entry appears.
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals("12:00", getPlan().slot().label());
+
+        assertTrue(callRequestNow("player:test"));
+        assertTrue(callConfirmNow("confirm", "player:test"));
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase());
+
+        assertEquals("12:00", getPlan().slot().label(), "manual restart must not consume the scheduled slot");
+        assertTrue(testState.skipped().isEmpty());
+        assertTrue(testState.cancelled().isEmpty());
+        verify(mockNotifier, never()).oneShot(eq("skipped"), any(Map.class));
+        verify(mockNotifier, never()).oneShot(eq("cancelled"), any(Map.class));
     }
 
     @Test
@@ -487,7 +527,6 @@ class OrchestratorTest {
             config-version: 1
             language: en
             time-zone: Europe/Moscow
-            grace-period-minutes: 5
             schedule: []
             thresholds:
               - 30m
@@ -562,8 +601,7 @@ class OrchestratorTest {
         java.nio.file.Files.writeString(configFile.toPath(), oldConfig);
 
         Config migratedConfig = Config.load(configFile, testLogger);
-        assertEquals(1, migratedConfig.configVersion);
-        assertEquals(300, migratedConfig.gracePeriodSeconds); // default 5 min
+        assertEquals(2, migratedConfig.configVersion);
         assertEquals("Europe/Moscow", migratedConfig.zone.getId());
         assertFalse(migratedConfig.slots.isEmpty());
     }

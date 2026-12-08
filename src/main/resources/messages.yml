@@ -37,7 +37,6 @@ skipped: "Restart (%time%, %date%) was skipped — the server started after its 
 skipped-manual: "Slot (%time%, %date%) was skipped by command."
 delayed: "Scheduled restart delayed by %delay%, now: %time% (%date%)."
 manual-started: "Restart started manually <gray>(%reason%)</gray>."
-late-started: "Restart running late <gray>(slot %time%, %date%)</gray>."
 confirm-prompt: "Confirm: <bold><white>/klrestart now %word%</white></bold> <gray>(within %seconds% s)</gray>."
 confirm-done: "Confirmed — restart is starting."
 confirm-expired: "Confirmation expired, no restart was started."

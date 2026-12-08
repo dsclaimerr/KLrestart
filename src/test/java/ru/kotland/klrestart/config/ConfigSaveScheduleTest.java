@@ -33,7 +33,6 @@ class ConfigSaveScheduleTest {
             # This is a header comment
             config-version: 1
             timezone: Europe/Moscow
-            grace-period-seconds: 300
             
             # Schedule section with comments
             schedule:

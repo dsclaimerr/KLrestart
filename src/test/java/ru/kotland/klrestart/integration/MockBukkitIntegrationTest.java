@@ -60,7 +60,6 @@ class MockBukkitIntegrationTest {
             config-version: 1
             language: en
             time-zone: Europe/Moscow
-            grace-period-minutes: 5
             schedule:
               - time: "03:00"
                 enabled: true
@@ -123,7 +122,6 @@ class MockBukkitIntegrationTest {
             skipped-manual: "Slot (%time%, %date%) was skipped by command."
             delayed: "Scheduled restart delayed by %delay%, now: %time% (%date%)."
             manual-started: "Restart started manually <gray>(%reason%)</gray>."
-            late-started: "Restart running late <gray>(slot %time%, %date%)</gray>."
             confirm-prompt: "Confirm: <bold><white>/klrestart now %word%</white></bold> <gray>(within %seconds% s)</gray>."
             confirm-done: "Confirmed — restart is starting."
             confirm-expired: "Confirmation expired, no restart was started."

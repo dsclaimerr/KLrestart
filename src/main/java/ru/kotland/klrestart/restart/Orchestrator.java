@@ -50,32 +50,12 @@ public final class Orchestrator {
 
     // ------------------------------------------------------------------ init
 
-    /** Called on enable and reload: planning from now + grace-period check. */
+    /** Called on enable and reload: plans the next future slot from now.
+     *  Slots that passed while the server was down are silently ignored — a fresh
+     *  boot already did what a late restart would have. */
     public void init(long nowSec) {
         Config config = plugin.config();
         replan(nowSec);
-        // Slot that passed while server was down
-        SlotPlanner.NextSlot last = SlotPlanner.lastBefore(zdt(nowSec), config.slots, config.zone);
-        if (last != null && !blocked().test(last.key())) {
-            long lag = nowSec - last.epochSecond();
-            // Late within grace AND (server not empty OR skip-when-empty is off) → restart now.
-            // Otherwise (late beyond grace, or an empty server with skip-when-empty) → skip the slot.
-            if (lag <= config.gracePeriodSeconds
-                    && !(config.skipWhenEmpty && Bukkit.getOnlinePlayers().isEmpty())) {
-                SlotPlanner.NextSlot next = SlotPlanner.after(last, config.slots, config.zone, blocked());
-                plan = next;
-                setupCursor(plan);
-                planMidnightEpoch = SlotPlanner.nextMidnightEpoch(zdt(nowSec), config.zone);
-                startRestartSequence("late", last);
-            } else {
-                // replan() above already picked the next future slot, so no plan adjustment needed.
-                plugin.state().markSkipped(last.key(), nowSec);
-                plugin.notifier().oneShot("skipped", values(last, nowSec));
-            }
-        }
-        if (phase == Phase.RESTARTING) {
-            return;
-        }
         if (plan == null) {
             phase = Phase.IDLE;
             plugin.logger().info("[KLrestart] Schedule empty (or all slots blocked)");
@@ -179,7 +159,7 @@ public final class Orchestrator {
             advancePlan(nowSec);
             return;
         }
-        startRestartSequence("scheduled", plan);
+        startRestartSequence("scheduled");
     }
 
     /** Next slot after the current one (or IDLE if none left). */
@@ -195,7 +175,7 @@ public final class Orchestrator {
 
     // -------------------------------------------------------------- restart
 
-    private void startRestartSequence(String reason, SlotPlanner.NextSlot context) {
+    private void startRestartSequence(String reason) {
         Config config = plugin.config();
         phase = Phase.RESTARTING;
         pendingConfirmWord = null;
@@ -207,8 +187,6 @@ public final class Orchestrator {
         pendingTasks.clear();
         if ("manual".equals(reason)) {
             plugin.notifier().oneShot("manual-started", Map.of("reason", manualReason));
-        } else if ("late".equals(reason)) {
-            plugin.notifier().oneShot("late-started", values(context, nowSec()));
         }
         // Pre-commands console
         for (String command : config.preCommands) {
@@ -267,7 +245,7 @@ public final class Orchestrator {
         }
         Config config = plugin.config();
         if (!config.confirmEnabled) {
-            startRestartSequence("manual", plan);
+            startRestartSequence("manual");
             return false;
         }
         if (pendingConfirmWord == null) {
@@ -297,7 +275,7 @@ public final class Orchestrator {
         }
         pendingConfirmWord = null;
         plugin.notifier().oneShot("confirm-done", Map.of());
-        startRestartSequence("manual", plan);
+        startRestartSequence("manual");
         return true;
     }
 

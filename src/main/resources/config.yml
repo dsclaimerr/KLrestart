@@ -5,7 +5,7 @@
 # ============================================================================
 
 # Config structure version. On update the plugin auto-fills missing keys.
-config-version: 1
+config-version: 2
 
 # Message language. Supported: en (default), ru.
 # The plugin loads messages.yml (en) or messages_ru.yml (ru) accordingly.
@@ -16,10 +16,6 @@ language: en
 # Examples: Europe/Moscow, Europe/Berlin, UTC.
 # If the value is invalid — warning in the log, Europe/Moscow is used.
 time-zone: Europe/Moscow
-
-# How many minutes after a slot's time a restart may still run "late".
-# If the server started after the slot and the lag exceeds this — the slot is skipped.
-grace-period-minutes: 5
 
 # ---------------------------------------------------------------------------
 # Schedule. Each slot:

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Slot planner tests: epoch computation, weekday filter, blocking,
- * midnight crossover, grace lookup.
+ * midnight crossover.
  */
 public class SlotPlannerTest {
 
@@ -89,26 +89,6 @@ public class SlotPlannerTest {
         SlotPlanner.NextSlot first = SlotPlanner.nextSlot(from, slots, MOW, NONE);
         SlotPlanner.NextSlot second = SlotPlanner.after(first, slots, MOW, NONE);
         assertEquals(LocalDate.of(2026, 12, 10), second.slotDate());
-    }
-
-    @Test
-    public void lastBeforeFindsMissedSlot() {
-        // Server started at 03:07; last passed slot — 03:00 the same day.
-        ZonedDateTime from = ZonedDateTime.of(2026, 12, 9, 3, 7, 0, 0, MOW);
-        List<Slot> slots = List.of(slot("03:00", Set.of(), true));
-        SlotPlanner.NextSlot last = SlotPlanner.lastBefore(from, slots, MOW);
-        assertNotNull(last);
-        assertEquals(LocalDate.of(2026, 12, 9), last.slotDate());
-        assertEquals(LocalTime.parse("03:00"), last.slot().time());
-    }
-
-    @Test
-    public void lastBeforeCrossesMidnight() {
-        // Server started at 00:30; last passed slot — yesterday 12:00.
-        ZonedDateTime from = ZonedDateTime.of(2026, 12, 9, 0, 30, 0, 0, MOW);
-        List<Slot> slots = List.of(slot("12:00", Set.of(), true));
-        SlotPlanner.NextSlot last = SlotPlanner.lastBefore(from, slots, MOW);
-        assertEquals(LocalDate.of(2026, 12, 8), last.slotDate());
     }
 
     @Test

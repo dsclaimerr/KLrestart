@@ -137,7 +137,7 @@ class LocaleParityTest {
             "delay-too-long", "delay-invalid", "delayed-ok", "test-sent",
             "final", "warning", "title-final-main", "title-final-sub", "title-main", "title-sub",
             "cancelled", "resumed", "resumed-none", "skipped", "skipped-manual", "delayed",
-            "manual-started", "late-started", "confirm-prompt", "confirm-done", "confirm-expired", "confirm-wrong",
+            "manual-started", "confirm-prompt", "confirm-done", "confirm-expired", "confirm-wrong",
             "already-restarting", "nothing-to-cancel", "nothing-to-resume", "nothing-to-skip", "nothing-to-delay",
             "kick", "prefix",
             "states.idle", "states.counting", "states.pending-confirm", "states.restarting", "states.no-schedule",

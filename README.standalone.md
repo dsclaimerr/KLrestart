@@ -28,8 +28,7 @@ Paper / Purpur 1.21.11, Java 21. Внешних зависимостей нет,
 
 Один повторяющийся таск раз в секунду сравнивает текущее время с ближайшим слотом — больше
 в фоне ничего не крутится. Расписание считается через `java.time`, поэтому переход через
-полночь и смена времени на машине не ломают отсчёт. Если сервер поднялся позже слота и
-опоздание больше `grace-period-minutes`, слот пропускается, а не догоняется.
+полночь и смена времени на машине не ломают отсчёт.
 
 Слоты правятся прямо из игры и сразу пишутся в `config.yml`. Отменённые и отложенные слоты
 переживают перезапуск сервера.
@@ -91,7 +90,7 @@ Paper / Purpur 1.21.11, Java 21. Внешних зависимостей нет,
 - `notifications.title` — титл и сабтитл; `fade-in`, `stay`, `fade-out` в тиках. Дефолт 2/13/4 — весь титл укладывается в секунду, чтобы отсчёт не наслаивался сам на себя.
 - `notifications.sound` — звук на каждом предупреждении: имя (`minecraft:block_note_block_pling`), `volume`, `pitch`. Отключается через `enabled: false`.
 - `restart.pre-commands`, `restart.chain`, `restart.kick`, `skip-when-empty` — что и в каком порядке выполняется перед рестартом.
-- `grace-period-minutes`, `delay-limit`, `confirm.timeout-seconds`, `debug`.
+- `delay-limit`, `confirm.timeout-seconds`, `debug`.
 
 Тексты — в `messages.yml` (en) и `messages_ru.yml` (ru), формат MiniMessage. Значения
 плейсхолдеров вставляются как текст, а не как разметка, так что через имя игрока или
@@ -139,9 +138,7 @@ Paper / Purpur 1.21.11, Java 21. No external dependencies, the jar is about 60 K
 
 A single repeating task runs once per second and compares the current time with the next
 slot. Nothing else runs in the background. Slots are calculated with `java.time`, so
-midnight crossovers and host clock changes don't break the countdown. If the server starts
-after a slot and the delay exceeds `grace-period-minutes`, the slot is skipped instead of
-being caught up.
+midnight crossovers and host clock changes don't break the countdown.
 
 Slots can be edited in game and are written straight to `config.yml`. Cancelled and delayed
 slots survive a server restart.
@@ -203,7 +200,7 @@ Every key is commented in the files themselves. The basics:
 - `notifications.title` — title and subtitle; `fade-in`, `stay`, `fade-out` are in ticks. Defaults 2/13/4 keep the whole title inside one second so the countdown doesn't overlap itself.
 - `notifications.sound` — sound on every warning: name (`minecraft:block_note_block_pling`), `volume`, `pitch`. Set `enabled: false` to turn it off.
 - `restart.pre-commands`, `restart.chain`, `restart.kick`, `skip-when-empty` — what runs before the restart and in which order.
-- `grace-period-minutes`, `delay-limit`, `confirm.timeout-seconds`, `debug`.
+- `delay-limit`, `confirm.timeout-seconds`, `debug`.
 
 Texts live in `messages.yml` (en) and `messages_ru.yml` (ru), MiniMessage format. Placeholder
 values are inserted as plain text, not markup, so a player name or a command argument can't

@@ -35,7 +35,6 @@ skipped: "Рестарт (%time%, %date%) пропущен — сервер бы
 skipped-manual: "Слот (%time%, %date%) пропущен по команде."
 delayed: "Планный рестарт отложен на %delay%, теперь: %time% (%date%)."
 manual-started: "Рестарт запущен вручную <gray>(%reason%)</gray>."
-late-started: "Рестарт запускается с опозданием <gray>(слот %time%, %date%)</gray>."
 confirm-prompt: "Подтвердите: <bold><white>/klrestart now %word%</white></bold> <gray>(в течение %seconds% с)</gray>."
 confirm-done: "Подтверждено — рестарт запускается."
 confirm-expired: "Подтверждение устарело, рестарт не запускался."

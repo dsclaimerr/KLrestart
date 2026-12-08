@@ -53,26 +53,6 @@ public final class SlotPlanner {
         return null;
     }
 
-    /** Latest slot strictly before the given point (used for grace-period checks). */
-    public static NextSlot lastBefore(ZonedDateTime from, List<Slot> slots, ZoneId zone) {
-        long fromSec = from.toEpochSecond();
-        LocalDate startDay = from.withZoneSameInstant(zone).toLocalDate();
-        NextSlot best = null;
-        for (int day = -1; day <= 0; day++) {
-            LocalDate date = startDay.plusDays(day);
-            for (Slot slot : slots) {
-                if (!slot.enabled() || !matchesWeekday(slot, date)) {
-                    continue;
-                }
-                long epoch = date.atTime(slot.time()).atZone(zone).toEpochSecond();
-                if (epoch < fromSec && (best == null || epoch > best.epochSecond())) {
-                    best = new NextSlot(epoch, slot, date, slot.key(date));
-                }
-            }
-        }
-        return best;
-    }
-
     /** The slot that follows the given one (for advance/skip/delay). */
     public static NextSlot after(NextSlot current, List<Slot> slots, ZoneId zone, Predicate<String> blocked) {
         ZonedDateTime from = ZonedDateTime.ofInstant(

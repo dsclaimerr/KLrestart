@@ -29,7 +29,6 @@ public final class Config {
     public final File file;
     public final int configVersion;
     public final ZoneId zone;
-    public final int gracePeriodSeconds;
     public final List<Slot> slots;
     public final List<Long> globalThresholds;
     public final boolean chatEnabled;
@@ -56,7 +55,7 @@ public final class Config {
     /** Message language: "en" (default) or "ru". */
     public final String language;
 
-    Config(File file, int configVersion, ZoneId zone, int gracePeriodSeconds,
+    Config(File file, int configVersion, ZoneId zone,
            List<Slot> slots, List<Long> globalThresholds,
            boolean chatEnabled, boolean titleEnabled, int titleFadeIn, int titleStay, int titleFadeOut,
            boolean soundEnabled, String soundName, double soundVolume, double soundPitch,
@@ -67,7 +66,6 @@ public final class Config {
         this.file = file;
         this.configVersion = configVersion;
         this.zone = zone;
-        this.gracePeriodSeconds = gracePeriodSeconds;
         this.slots = List.copyOf(slots);
         this.globalThresholds = List.copyOf(globalThresholds);
         this.chatEnabled = chatEnabled;
@@ -122,8 +120,6 @@ public final class Config {
         } catch (ZoneRulesException e) {
             logger.warning("Invalid time zone '" + zoneRaw + "', using Europe/Moscow instead");
         }
-
-        int gracePeriodSeconds = positiveInt(yaml, "grace-period-minutes", 5) * 60;
 
         String language = yaml.getString("language", "en").trim().toLowerCase(Locale.ROOT);
         if (!LANGUAGES.contains(language)) {
@@ -225,7 +221,7 @@ public final class Config {
         boolean debug = yaml.getBoolean("debug", false);
         int configVersion = yaml.getInt("config-version", 1);
 
-        return new Config(file, configVersion, zone, gracePeriodSeconds, slots, globalThresholds,
+        return new Config(file, configVersion, zone, slots, globalThresholds,
                 chatEnabled, titleEnabled, titleFadeIn, titleStay, titleFadeOut,
                 soundEnabled, soundName, soundVolume, soundPitch,
                 kickEnabled, preCommands, preDelayTicks, restartChain, finalShutdown, chainDelayTicks,
