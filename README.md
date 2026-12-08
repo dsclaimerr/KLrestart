@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dsclaimerr/KLrestart/releases"><img src="assets/badges/release.svg" alt="Release 1.0.2"></a>
+  <a href="https://github.com/dsclaimerr/KLrestart/releases"><img src="assets/badges/release.svg" alt="Release 1.0.3"></a>
   <img src="assets/badges/paper.svg" alt="Paper 1.21.11">
   <img src="assets/badges/purpur.svg" alt="Purpur 1.21.11">
   <img src="assets/badges/java.svg" alt="Java 21">
