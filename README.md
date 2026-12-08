@@ -3,10 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dsclaimerr/KLrestart/releases"><img src="https://img.shields.io/github/v/release/dsclaimerr/KLrestart" alt="Release"></a>
-  <img src="https://img.shields.io/badge/Paper%20%2F%20Purpur-1.21.11-blue" alt="Paper/Purpur 1.21.11">
-  <img src="https://img.shields.io/badge/Java-21-orange" alt="Java 21">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/dsclaimerr/KLrestart" alt="License"></a>
+  <a href="https://github.com/dsclaimerr/KLrestart/releases">
+    <img src="https://img.shields.io/badge/Release-1.0.1-blue?style=flat" alt="Release 1.0.1">
+  </a>
+  <img src="https://img.shields.io/badge/Paper-1.21.11-blue?style=flat" alt="Paper 1.21.11">
+  <img src="https://img.shields.io/badge/Purpur-1.21.11-blue?style=flat" alt="Purpur 1.21.11">
+  <img src="https://img.shields.io/badge/Java-21-orange?style=flat" alt="Java 21">
+  <img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat" alt="License Apache 2.0">
 </p>
 
 <p align="center">
