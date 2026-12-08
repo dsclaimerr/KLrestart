@@ -85,6 +85,7 @@ state-enabled: "включён"
 state-disabled: "выключен"
 days-all: "каждый день"
 delay-too-long: "<red>Лимит откладывания: %limit%. </red>"
+delay-invalid: "<red>Неверный формат задержки: %input%.</red>"
 delayed-ok: "Ближайший слот отложен на %delay% <gray>(теперь %time%)</gray>."
 test-sent: "Шаблон порога %threshold% показан."
 

@@ -115,7 +115,11 @@ public final class KlrestartCommand implements CommandExecutor, TabCompleter {
             return;
         }
         long sec = Durations.parseSeconds(args[1]);
-        if (sec <= 0 || sec > plugin.config().delayLimitSec) {
+        if (sec <= 0) {
+            send(sender, "delay-invalid", Map.of("input", args[1]));
+            return;
+        }
+        if (sec > plugin.config().delayLimitSec) {
             send(sender, "delay-too-long", Map.of("limit", Durations.formatShort(plugin.config().language, plugin.config().delayLimitSec)));
             return;
         }
@@ -328,9 +332,13 @@ public final class KlrestartCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 3 && "schedule".equalsIgnoreCase(args[0])) {
             String action = args[1].toLowerCase(Locale.ROOT);
-            if (action.equals("add") || action.equals("remove") || action.equals("toggle")) {
+            if (action.equals("remove") || action.equals("toggle")) {
                 List<String> times = plugin.config().slots.stream().map(Slot::label).toList();
                 return complete(times, prefix);
+            }
+            if (action.equals("add")) {
+                // Don't suggest already-existing slots when adding a new one.
+                return List.of();
             }
             return List.of();
         }

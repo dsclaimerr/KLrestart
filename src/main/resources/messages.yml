@@ -87,6 +87,7 @@ state-enabled: "enabled"
 state-disabled: "disabled"
 days-all: "all days"
 delay-too-long: "<red>Delay limit is %limit%. </red>"
+delay-invalid: "<red>Invalid delay format: %input%.</red>"
 delayed-ok: "Next slot delayed by %delay% <gray>(now %time%)</gray>."
 test-sent: "Preview of threshold %threshold% sent."
 

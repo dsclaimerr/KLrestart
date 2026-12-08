@@ -17,7 +17,7 @@ class LocaleParityTest {
     private static final Set<String> KNOWN_PLACEHOLDERS = Set.of(
             "time", "remaining", "seconds", "delay", "date", "reason",
             "count", "days", "zone", "state", "node", "usage", "word",
-            "limit", "threshold", "version", "name"
+            "limit", "threshold", "version", "name", "input"
     );
 
     @Test
@@ -134,7 +134,7 @@ class LocaleParityTest {
             "empty-schedule", "config-reloaded", "help", "slot-added", "slot-removed",
             "slot-toggled", "slot-exists", "slot-missing", "slot-invalid-time",
             "slot-list", "slot-line", "state-enabled", "state-disabled", "days-all",
-            "delay-too-long", "delayed-ok", "test-sent",
+            "delay-too-long", "delay-invalid", "delayed-ok", "test-sent",
             "final", "warning", "title-final-main", "title-final-sub", "title-main", "title-sub",
             "cancelled", "resumed", "resumed-none", "skipped", "skipped-manual", "delayed",
             "manual-started", "late-started", "confirm-prompt", "confirm-done", "confirm-expired", "confirm-wrong",
