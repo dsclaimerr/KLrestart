@@ -5,6 +5,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import ru.kotland.klrestart.KLrestartPlugin;
+import ru.kotland.klrestart.restart.Orchestrator;
 import ru.kotland.klrestart.schedule.Slot;
 import ru.kotland.klrestart.util.Durations;
 
@@ -187,8 +188,9 @@ public final class KlrestartCommand implements CommandExecutor, TabCompleter {
             return;
         }
         slots.add(new Slot(label, time, Set.of(), true, List.of()));
-        saveAndReload(slots);
-        send(sender, "slot-added", Map.of("time", label));
+        if (saveAndReload(sender, slots)) {
+            send(sender, "slot-added", Map.of("time", label));
+        }
     }
 
     private void scheduleRemove(CommandSender sender, String[] args) {
@@ -209,8 +211,9 @@ public final class KlrestartCommand implements CommandExecutor, TabCompleter {
             return;
         }
         slots.remove(idx);
-        saveAndReload(slots);
-        send(sender, "slot-removed", Map.of("time", label));
+        if (saveAndReload(sender, slots)) {
+            send(sender, "slot-removed", Map.of("time", label));
+        }
     }
 
     private void scheduleToggle(CommandSender sender, String[] args) {
@@ -233,16 +236,27 @@ public final class KlrestartCommand implements CommandExecutor, TabCompleter {
         Slot old = slots.get(idx);
         boolean newEnabled = !old.enabled();
         slots.set(idx, new Slot(old.label(), old.time(), old.weekdays(), newEnabled, old.thresholds()));
-        saveAndReload(slots);
-        String state = newEnabled ? plugin.messages().get("state-enabled")
-                : plugin.messages().get("state-disabled");
-        send(sender, "slot-toggled", Map.of("time", label, "state", state));
+        if (saveAndReload(sender, slots)) {
+            String state = newEnabled ? plugin.messages().get("state-enabled")
+                    : plugin.messages().get("state-disabled");
+            send(sender, "slot-toggled", Map.of("time", label, "state", state));
+        }
     }
 
-    /** Persist the new slot list to config.yml (comments preserved) and reload. */
-    private void saveAndReload(List<Slot> newSlots) {
+    /**
+     * Persist the new slot list to config.yml (comments preserved) and reload.
+     * During RESTARTING the reload would be refused anyway, so the file is
+     * not written at all: reply with the busy notice and return false,
+     * letting the caller skip the success message.
+     */
+    private boolean saveAndReload(CommandSender sender, List<Slot> newSlots) {
+        if (plugin.orchestrator() != null
+                && plugin.orchestrator().phase() == Orchestrator.Phase.RESTARTING) {
+            send(sender, "reload-busy", Map.of());
+            return false;
+        }
         plugin.config().saveSchedule(newSlots, plugin.logger());
-        plugin.reload();
+        return plugin.reload();
     }
 
     /** Strict HH:mm parse (00:00 .. 23:59) or null. */

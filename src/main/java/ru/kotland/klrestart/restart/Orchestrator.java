@@ -43,6 +43,11 @@ public final class Orchestrator {
     private String pendingConfirmWord;
     private long pendingConfirmDeadlineSec;
     private String manualReason = "api";
+    /** Guards startRestartSequence against re-entrancy: a listener of
+     *  KLRestartPreRestartEvent that starts a second restart from inside the
+     *  event (before the phase flips to RESTARTING) must not spawn a second
+     *  sequence. */
+    private boolean sequenceGuard;
 
     public Orchestrator(KLrestartPlugin plugin) {
         this.plugin = plugin;
@@ -175,55 +180,68 @@ public final class Orchestrator {
      * before the phase changes, so the orchestrator stays usable afterwards.
      * A cancelled scheduled slot is consumed (advancePlan); a cancelled manual
      * start leaves the pending schedule untouched.
+     * The event fires before the phase flips to RESTARTING, so a listener may
+     * itself request a restart (re-entrancy); such a nested request is refused
+     * by the {@code sequenceGuard} instead of spawning a second sequence.
      *
      * @return true — the restart sequence was started.
      */
     private boolean startRestartSequence(String reason) {
-        Config config = plugin.config();
-        String slotKey = plan == null ? "manual" : plan.key();
-        KLRestartPreRestartEvent pre = new KLRestartPreRestartEvent(slotKey, reason);
-        Bukkit.getPluginManager().callEvent(pre);
-        if (pre.isCancelled()) {
-            fireCancelled("pre-restart-api");
-            if ("scheduled".equals(reason) && plan != null) {
-                long now = nowSec();
-                plugin.notifier().oneShot("cancelled", values(plan, now));
-                advancePlan(now);
-            } else {
-                plugin.logger().info("[KLrestart] Restart (" + reason + ") aborted by "
-                        + "KLRestartPreRestartEvent; scheduled slot kept");
-            }
+        if (sequenceGuard) {
+            plugin.logger().warning("[KLrestart] Re-entrant restart request from "
+                    + "KLRestartPreRestartEvent ignored — a sequence is already being started");
             return false;
         }
-        phase = Phase.RESTARTING;
-        pendingConfirmWord = null;
-        // Drop any tasks left over from a previous (interrupted) sequence so the list
-        // does not grow unbounded over many restarts on a long-lived server.
-        for (BukkitTask task : pendingTasks) {
-            task.cancel();
-        }
-        pendingTasks.clear();
-        if ("manual".equals(reason)) {
-            plugin.notifier().oneShot("manual-started", Map.of("reason", manualReason));
-        }
-        // Pre-commands console
-        for (String command : config.preCommands) {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-        }
-        pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (config.kickEnabled) {
-                Component kickMessage = plugin.messages().build("kick", Map.of());
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    player.kick(kickMessage);
+        sequenceGuard = true;
+        try {
+            Config config = plugin.config();
+            String slotKey = "scheduled".equals(reason) && plan != null ? plan.key() : "manual";
+            KLRestartPreRestartEvent pre = new KLRestartPreRestartEvent(slotKey, reason);
+            Bukkit.getPluginManager().callEvent(pre);
+            if (pre.isCancelled()) {
+                fireCancelled("pre-restart-api", slotKey);
+                if ("scheduled".equals(reason) && plan != null) {
+                    long now = nowSec();
+                    plugin.notifier().oneShot("cancelled", values(plan, now));
+                    advancePlan(now);
+                } else {
+                    plugin.logger().info("[KLrestart] Restart (" + reason + ") aborted by "
+                            + "KLRestartPreRestartEvent; scheduled slot kept");
                 }
-                pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin,
-                        this::executeRestartChain, config.chainDelayTicks));
-            } else {
-                pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin,
-                        this::executeRestartChain, config.chainDelayTicks));
+                return false;
             }
-        }, config.preDelayTicks));
-        return true;
+            phase = Phase.RESTARTING;
+            pendingConfirmWord = null;
+            // Drop any tasks left over from a previous (interrupted) sequence so the list
+            // does not grow unbounded over many restarts on a long-lived server.
+            for (BukkitTask task : pendingTasks) {
+                task.cancel();
+            }
+            pendingTasks.clear();
+            if ("manual".equals(reason)) {
+                plugin.notifier().oneShot("manual-started", Map.of("reason", manualReason));
+            }
+            // Pre-commands console
+            for (String command : config.preCommands) {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            }
+            pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (config.kickEnabled) {
+                    Component kickMessage = plugin.messages().build("kick", Map.of());
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        player.kick(kickMessage);
+                    }
+                    pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin,
+                            this::executeRestartChain, config.chainDelayTicks));
+                } else {
+                    pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin,
+                            this::executeRestartChain, config.chainDelayTicks));
+                }
+            }, config.preDelayTicks));
+            return true;
+        } finally {
+            sequenceGuard = false;
+        }
     }
 
     private void executeRestartChain() {
@@ -243,6 +261,7 @@ public final class Orchestrator {
         if (found != null) {
             plugin.logger().info("[KLrestart] Executing restart command: " + found);
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), found);
+            armRestartWatchdog();
             return;
         }
         if (config.finalShutdown) {
@@ -264,6 +283,37 @@ public final class Orchestrator {
             plugin.logger().info("[KLrestart] Recovered: next slot "
                     + (plan == null ? "none (IDLE)" : plan.key()));
         }
+    }
+
+    /**
+     * The restart command was dispatched; the server is expected to go down
+     * shortly. If it is still running after the watchdog window
+     * ({@code restart.watchdog-seconds}, 0 disables the watchdog), the chain
+     * failed silently (the command errored, no restartmod, …) and — without
+     * this recovery — the orchestrator would stay stuck in RESTARTING
+     * forever. Mirrors the no-command dead-end recovery: report the failure,
+     * drop the just-run slot, keep any still-future slot, return to counting.
+     */
+    private void armRestartWatchdog() {
+        int seconds = plugin.config().watchdogSeconds;
+        if (seconds <= 0) {
+            return;
+        }
+        pendingTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (phase != Phase.RESTARTING) {
+                return; // the sequence was reset (reload/disable) or finished
+            }
+            plugin.logger().severe("[KLrestart] The restart command did not bring the server "
+                    + "down within " + seconds + "s — recovering the schedule");
+            plugin.notifier().oneShot("restart-failed", Map.of());
+            long now = nowSec();
+            if (plan == null || plan.epochSecond() <= now) {
+                advancePlan(now);
+            }
+            phase = plan == null ? Phase.IDLE : Phase.COUNTING;
+            plugin.logger().info("[KLrestart] Recovered: next slot "
+                    + (plan == null ? "none (IDLE)" : plan.key()));
+        }, (long) seconds * 20L));
     }
 
     // ------------------------------------------------------------- commands
@@ -470,8 +520,11 @@ public final class Orchestrator {
     }
 
     private void fireCancelled(String reason) {
-        Bukkit.getPluginManager().callEvent(new KLRestartCancelledEvent(
-                plan == null ? "manual" : plan.key(), reason));
+        fireCancelled(reason, plan == null ? "manual" : plan.key());
+    }
+
+    private void fireCancelled(String reason, String slotKey) {
+        Bukkit.getPluginManager().callEvent(new KLRestartCancelledEvent(slotKey, reason));
     }
 
     private ZonedDateTime zdt(long epochSecond) {

@@ -45,6 +45,8 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -842,6 +844,145 @@ class OrchestratorTest {
         assertEquals(Orchestrator.Phase.COUNTING, getPhase());
         assertEquals("03:00", getPlan().slot().label());
         assertEquals(LocalDate.of(2027, 1, 1), getPlan().slotDate());
+    }
+
+    // Register a fake command under the given name in the mock CommandMap; the
+    // returned flag is set when the command is actually dispatched.
+    private AtomicBoolean registerFakeCommand(String name) {
+        AtomicBoolean ran = new AtomicBoolean();
+        serverMock.getCommandMap().register("klrestart", new org.bukkit.command.Command(name) {
+            @Override
+            public boolean execute(CommandSender sender, String label, String[] args) {
+                ran.set(true);
+                return true;
+            }
+
+            @Override
+            public String getName() {
+                return name;
+            }
+        });
+        return ran;
+    }
+
+    @Test
+    void restartWatchdogRecoversWhenCommandDoesNotBringServerDown() throws Exception {
+        // The restart command exists and is dispatched, but for whatever reason the
+        // server stays up: the watchdog must recover the schedule instead of
+        // leaving the orchestrator stuck in RESTARTING forever.
+        AtomicBoolean ran = registerFakeCommand("klr-wd-restart");
+        setConfig("restartChain", List.of("klr-wd-restart"));
+        setConfig("watchdogSeconds", 1); // 20-tick window
+
+        ZonedDateTime start = ZonedDateTime.of(2027, 1, 1, 0, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+        assertEquals("03:00", getPlan().slot().label());
+
+        setPhase(Orchestrator.Phase.RESTARTING);
+        callExecuteRestartChain();
+
+        assertTrue(ran.get(), "the fake restart command must be dispatched");
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase(),
+                "still RESTARTING while waiting for the server to go down");
+
+        serverMock.getScheduler().performTicks(21); // let the watchdog fire
+
+        verify(mockNotifier).oneShot(eq("restart-failed"), any(Map.class));
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase(), "the schedule must be recovered");
+        assertEquals("03:00", getPlan().slot().label(), "the future slot must be kept");
+        drainPendingTasks();
+    }
+
+    @Test
+    void restartWatchdogDisabledWithZeroSeconds() throws Exception {
+        AtomicBoolean ran = registerFakeCommand("klr-wd-off");
+        setConfig("restartChain", List.of("klr-wd-off"));
+        setConfig("watchdogSeconds", 0); // disabled
+
+        ZonedDateTime start = ZonedDateTime.of(2027, 1, 1, 0, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+
+        setPhase(Orchestrator.Phase.RESTARTING);
+        callExecuteRestartChain();
+
+        assertTrue(ran.get(), "the fake restart command must be dispatched");
+        serverMock.getScheduler().performTicks(100);
+
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase(),
+                "with the watchdog disabled the phase must stay RESTARTING");
+        verify(mockNotifier, never()).oneShot(eq("restart-failed"), any(Map.class));
+        drainPendingTasks();
+    }
+
+    @Test
+    void reentrantPreRestartListenerDoesNotSpawnSecondSequence() throws Exception {
+        // A listener that starts another restart from inside KLRestartPreRestartEvent
+        // must be refused by the re-entrancy guard: the event fires before the
+        // phase flips to RESTARTING, so without the guard the nested call would
+        // recurse startRestartSequence indefinitely.
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+
+        serverMock.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onPreRestart(KLRestartPreRestartEvent e) {
+                orchestrator.forceNow("nested-listener");
+            }
+        }, mockPlugin);
+
+        assertTrue(orchestrator.forceNow("outer"));
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase());
+        verify(mockNotifier, times(1)).oneShot(eq("manual-started"), any(Map.class));
+        drainPendingTasks();
+    }
+
+    @Test
+    void manualStartWithExistingPlanReportsManualSlotKey() throws Exception {
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals("12:00", getPlan().slot().label(), "a live plan must exist for the manual start");
+
+        AtomicReference<KLRestartPreRestartEvent> captured = new AtomicReference<>();
+        serverMock.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onPreRestart(KLRestartPreRestartEvent e) {
+                captured.set(e);
+            }
+        }, mockPlugin);
+
+        orchestrator.forceNow("slotkey-test");
+
+        assertNotNull(captured.get());
+        assertEquals("manual", captured.get().getSlotKey(),
+                "a manual restart must report 'manual', not the plan's slot key");
+        assertEquals("manual", captured.get().getTrigger());
+        drainPendingTasks();
+    }
+
+    @Test
+    void scheduledSlotPreRestartEventReportsPlanSlotKey() throws Exception {
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 2, 59, 55, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+
+        AtomicReference<KLRestartPreRestartEvent> captured = new AtomicReference<>();
+        serverMock.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onPreRestart(KLRestartPreRestartEvent e) {
+                captured.set(e);
+            }
+        }, mockPlugin);
+
+        long slotEpoch = ZonedDateTime.of(2026, 12, 9, 3, 0, 0, 0, MOW).toEpochSecond();
+        onTick(slotEpoch);
+
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase());
+        assertNotNull(captured.get());
+        assertEquals("2026-12-09T03:00", captured.get().getSlotKey(),
+                "a scheduled restart must report the plan's slot key");
+        assertEquals("scheduled", captured.get().getTrigger());
+        drainPendingTasks();
     }
 
     @Test

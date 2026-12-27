@@ -103,6 +103,11 @@ restart:
   # Delay (in ticks) between kick and the restart command.
   chain-delay-ticks: 40
 
+  # Watchdog: if the server is still running N seconds after the restart command
+  # was dispatched (the command errored, no restartmod, ...), the schedule is
+  # recovered instead of staying stuck in RESTARTING forever. 0 disables it.
+  watchdog-seconds: 60
+
   # Skip the restart when the server has zero players (the slot is marked skipped).
   skip-when-empty: false
 

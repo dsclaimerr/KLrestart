@@ -26,6 +26,11 @@ public final class Config {
     /** Supported message-file languages. */
     public static final Set<String> LANGUAGES = Set.of("en", "ru");
 
+    /** Built-in global thresholds: applied when a legacy config has no {@code thresholds}
+     *  key. Mirrors the bundled default config.yml. */
+    static final List<String> DEFAULT_THRESHOLDS = List.of(
+            "30m", "15m", "10m", "5m", "1m", "30s", "10s", "5s", "4s", "3s");
+
     public final File file;
     public final int configVersion;
     public final ZoneId zone;
@@ -46,6 +51,10 @@ public final class Config {
     public final List<String> restartChain;
     public final boolean finalShutdown;
     public final int chainDelayTicks;
+    /** Watchdog window (seconds) after the restart command is dispatched: if the server is
+     * still running after it, the chain is treated as failed and the schedule recovers.
+     * 0 disables the watchdog. */
+    public final int watchdogSeconds;
     public final boolean skipWhenEmpty;
     public final boolean confirmEnabled;
     public final String confirmWord;
@@ -61,6 +70,7 @@ public final class Config {
            boolean soundEnabled, String soundName, double soundVolume, double soundPitch,
            boolean kickEnabled, List<String> preCommands, int preDelayTicks,
            List<String> restartChain, boolean finalShutdown, int chainDelayTicks,
+           int watchdogSeconds,
            boolean skipWhenEmpty, boolean confirmEnabled, String confirmWord, int confirmTimeoutSec,
            long delayLimitSec, boolean debug, String language) {
         this.file = file;
@@ -83,6 +93,7 @@ public final class Config {
         this.restartChain = List.copyOf(restartChain);
         this.finalShutdown = finalShutdown;
         this.chainDelayTicks = chainDelayTicks;
+        this.watchdogSeconds = watchdogSeconds;
         this.skipWhenEmpty = skipWhenEmpty;
         this.confirmEnabled = confirmEnabled;
         this.confirmWord = confirmWord;
@@ -177,14 +188,17 @@ public final class Config {
                     time, weekdays, enabled, thresholds));
         }
 
-        List<Long> globalThresholds = new ArrayList<>();
-        for (Object tRaw : yaml.getStringList("thresholds")) {
-            long parsed = Durations.parseSeconds(tRaw.toString());
-            if (parsed <= 0) {
-                logger.warning("Invalid global threshold '" + tRaw + "'");
-            } else {
-                globalThresholds.add(parsed);
-            }
+        List<Long> globalThresholds;
+        if (yaml.get("thresholds") == null) {
+            // Legacy config without the key: apply the built-in defaults instead of
+            // silently disabling all pre-restart warnings (globalThresholds feeds
+            // every slot that has no thresholds of its own).
+            logger.warning("No 'thresholds' key in config.yml, using built-in defaults: "
+                    + DEFAULT_THRESHOLDS);
+            globalThresholds = parseGlobalThresholds(new ArrayList<>(DEFAULT_THRESHOLDS), logger);
+        } else {
+            // An explicit empty list still means "no global thresholds".
+            globalThresholds = parseGlobalThresholds(yaml.getStringList("thresholds"), logger);
         }
 
         boolean chatEnabled = yaml.getBoolean("notifications.chat.enabled", true);
@@ -208,6 +222,7 @@ public final class Config {
         }
         boolean finalShutdown = yaml.getBoolean("restart.final-shutdown", true);
         int chainDelayTicks = Math.max(0, yaml.getInt("restart.chain-delay-ticks", 40));
+        int watchdogSeconds = Math.max(0, yaml.getInt("restart.watchdog-seconds", 60));
         boolean skipWhenEmpty = yaml.getBoolean("restart.skip-when-empty", false);
 
         boolean confirmEnabled = yaml.getBoolean("confirm.enabled", true);
@@ -227,6 +242,7 @@ public final class Config {
                 chatEnabled, titleEnabled, titleFadeIn, titleStay, titleFadeOut,
                 soundEnabled, soundName, soundVolume, soundPitch,
                 kickEnabled, preCommands, preDelayTicks, restartChain, finalShutdown, chainDelayTicks,
+                watchdogSeconds,
                 skipWhenEmpty, confirmEnabled, confirmWord, confirmTimeoutSec, delayLimitSec, debug,
                 language);
     }
@@ -305,6 +321,21 @@ public final class Config {
             }
         }
         return block;
+    }
+
+    /** Parse the {@code thresholds} list into seconds; invalid entries are skipped
+     *  with a log warning (an empty result means "no global thresholds"). */
+    private static List<Long> parseGlobalThresholds(List<?> raw, Logger logger) {
+        List<Long> out = new ArrayList<>();
+        for (Object tRaw : raw) {
+            long parsed = Durations.parseSeconds(tRaw.toString());
+            if (parsed <= 0) {
+                logger.warning("Invalid global threshold '" + tRaw + "'");
+            } else {
+                out.add(parsed);
+            }
+        }
+        return out;
     }
 
     private static int positiveInt(YamlConfiguration yaml, String path, int def) {

@@ -446,4 +446,52 @@ class MockBukkitIntegrationTest {
         perm = serverMock.getPluginManager().getPermission("klrestart.cancel");
         assertEquals(PermissionDefault.OP, perm.getDefault(), "klrestart.cancel should default to OP");
     }
+
+    @Test
+    void scheduleAddDuringRestartIsBlockedAndConfigUnchanged() throws Exception {
+        // A restart in progress: /klrestart schedule add must not touch config.yml
+        // (the reload would be refused anyway) and must report the busy notice.
+        Orchestrator orchestrator = mockPlugin.orchestrator();
+        java.lang.reflect.Field phaseField = Orchestrator.class.getDeclaredField("phase");
+        phaseField.setAccessible(true);
+        phaseField.set(orchestrator, Orchestrator.Phase.RESTARTING);
+
+        String before = java.nio.file.Files.readString(configFile.toPath());
+
+        PlayerMock player = permPlayer("klrestart.schedule");
+        player.performCommand("klrestart schedule add 04:00");
+        String msg = player.nextMessage();
+
+        assertNotNull(msg);
+        assertTrue(msg.contains("already in progress"),
+                "Should report the schedule is busy: " + msg);
+        assertEquals(before, java.nio.file.Files.readString(configFile.toPath()),
+                "config.yml must not be written while a restart is in progress");
+        verify(mockPlugin, never()).reload();
+
+        phaseField.set(orchestrator, Orchestrator.Phase.COUNTING);
+    }
+
+    @Test
+    void scheduleToggleDuringRestartIsBlockedAndConfigUnchanged() throws Exception {
+        Orchestrator orchestrator = mockPlugin.orchestrator();
+        java.lang.reflect.Field phaseField = Orchestrator.class.getDeclaredField("phase");
+        phaseField.setAccessible(true);
+        phaseField.set(orchestrator, Orchestrator.Phase.RESTARTING);
+
+        String before = java.nio.file.Files.readString(configFile.toPath());
+
+        PlayerMock player = permPlayer("klrestart.schedule");
+        player.performCommand("klrestart schedule toggle 03:00");
+        String msg = player.nextMessage();
+
+        assertNotNull(msg);
+        assertTrue(msg.contains("already in progress"),
+                "Should report the schedule is busy: " + msg);
+        assertEquals(before, java.nio.file.Files.readString(configFile.toPath()),
+                "config.yml must not be written while a restart is in progress");
+        verify(mockPlugin, never()).reload();
+
+        phaseField.set(orchestrator, Orchestrator.Phase.COUNTING);
+    }
 }
