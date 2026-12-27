@@ -277,8 +277,11 @@ public final class KlrestartCommand implements CommandExecutor, TabCompleter {
             sendDenied(sender, "klrestart.reload");
             return;
         }
-        plugin.reload();
-        send(sender, "config-reloaded", Map.of());
+        if (plugin.reload()) {
+            send(sender, "config-reloaded", Map.of());
+        } else {
+            send(sender, "reload-busy", Map.of());
+        }
     }
 
     // ---------------------------------------------------------------- test

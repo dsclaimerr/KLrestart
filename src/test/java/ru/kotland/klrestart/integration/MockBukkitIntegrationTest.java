@@ -127,6 +127,8 @@ class MockBukkitIntegrationTest {
             confirm-expired: "Confirmation expired, no restart was started."
             confirm-wrong: "Wrong confirmation word."
             config-reloaded: "KLrestart configuration reloaded."
+            reload-busy: "Reload skipped — a restart is already in progress."
+            restart-failed: "Restart was not executed: no valid command found, shutdown disabled. The schedule has been recovered."
             empty-schedule: "Schedule is empty. Add a slot: <white>/klrestart schedule add HH:mm</white>."
             already-restarting: "A restart is already in progress — wait for it to finish."
             nothing-to-cancel: "Nothing to cancel: there are no upcoming slots."
@@ -208,7 +210,7 @@ class MockBukkitIntegrationTest {
             when(mockPlugin.config()).thenReturn(testConfig);
             when(mockPlugin.state()).thenReturn(testState);
             when(mockPlugin.messages()).thenReturn(testMessages);
-            return null;
+            return true;
         }).when(mockPlugin).reload();
 
         // Register permissions like plugin.yml would
@@ -377,6 +379,20 @@ class MockBukkitIntegrationTest {
         String msg = player.nextMessage();
         assertNotNull(msg);
         assertTrue(msg.contains("reloaded"), "Should confirm reload: " + msg);
+    }
+
+    @Test
+    void reloadBusyDuringRestarting() {
+        PlayerMock player = permPlayer("klrestart.reload");
+        // Simulate the RESTARTING guard: the plugin reports the reload as busy.
+        // Use doReturn (not when().thenReturn()) because the setup already has a
+        // doAnswer for reload() whose nested when() calls would break in-progress state.
+        doReturn(false).when(mockPlugin).reload();
+        player.performCommand("klrestart reload");
+        String msg = player.nextMessage();
+        assertNotNull(msg);
+        assertTrue(msg.contains("Reload skipped"),
+                "Should report reload skipped while a restart is in progress: " + msg);
     }
 
     @Test

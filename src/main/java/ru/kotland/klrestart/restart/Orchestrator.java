@@ -151,14 +151,8 @@ public final class Orchestrator {
             advancePlan(nowSec);
             return;
         }
-        KLRestartPreRestartEvent pre = new KLRestartPreRestartEvent(plan.key(), "scheduled");
-        Bukkit.getPluginManager().callEvent(pre);
-        if (pre.isCancelled()) {
-            fireCancelled("pre-restart-api");
-            plugin.notifier().oneShot("cancelled", values(plan, nowSec));
-            advancePlan(nowSec);
-            return;
-        }
+        // The pre-restart event is fired inside startRestartSequence() for every
+        // trigger (scheduled and manual), so third-party plugins cannot be bypassed.
         startRestartSequence("scheduled");
     }
 
@@ -175,8 +169,32 @@ public final class Orchestrator {
 
     // -------------------------------------------------------------- restart
 
-    private void startRestartSequence(String reason) {
+    /**
+     * Single entry point for every restart (scheduled, /now, API). Fires
+     * {@link KLRestartPreRestartEvent} first: a cancellation aborts the sequence
+     * before the phase changes, so the orchestrator stays usable afterwards.
+     * A cancelled scheduled slot is consumed (advancePlan); a cancelled manual
+     * start leaves the pending schedule untouched.
+     *
+     * @return true — the restart sequence was started.
+     */
+    private boolean startRestartSequence(String reason) {
         Config config = plugin.config();
+        String slotKey = plan == null ? "manual" : plan.key();
+        KLRestartPreRestartEvent pre = new KLRestartPreRestartEvent(slotKey, reason);
+        Bukkit.getPluginManager().callEvent(pre);
+        if (pre.isCancelled()) {
+            fireCancelled("pre-restart-api");
+            if ("scheduled".equals(reason) && plan != null) {
+                long now = nowSec();
+                plugin.notifier().oneShot("cancelled", values(plan, now));
+                advancePlan(now);
+            } else {
+                plugin.logger().info("[KLrestart] Restart (" + reason + ") aborted by "
+                        + "KLRestartPreRestartEvent; scheduled slot kept");
+            }
+            return false;
+        }
         phase = Phase.RESTARTING;
         pendingConfirmWord = null;
         // Drop any tasks left over from a previous (interrupted) sequence so the list
@@ -205,6 +223,7 @@ public final class Orchestrator {
                         this::executeRestartChain, config.chainDelayTicks));
             }
         }, config.preDelayTicks));
+        return true;
     }
 
     private void executeRestartChain() {
@@ -230,7 +249,20 @@ public final class Orchestrator {
             plugin.logger().warning("[KLrestart] No restart command found, executing Bukkit.shutdown()");
             Bukkit.shutdown();
         } else {
-            plugin.logger().severe("[KLrestart] Restart chain empty, shutdown disabled — restart not executed");
+            // Dead end: nothing was executed. Recover the schedule so the next slot
+            // (or the pending manual context) does not get stuck in RESTARTING forever:
+            // drop the slot that just failed to run, keep any still-future slot
+            // untouched, and return to the counting loop.
+            plugin.logger().severe("[KLrestart] No restart command found, shutdown disabled "
+                    + "— restart not executed; recovering the schedule");
+            plugin.notifier().oneShot("restart-failed", Map.of());
+            long now = nowSec();
+            if (plan == null || plan.epochSecond() <= now) {
+                advancePlan(now);
+            }
+            phase = plan == null ? Phase.IDLE : Phase.COUNTING;
+            plugin.logger().info("[KLrestart] Recovered: next slot "
+                    + (plan == null ? "none (IDLE)" : plan.key()));
         }
     }
 
@@ -257,6 +289,24 @@ public final class Orchestrator {
         return true;
     }
 
+    /**
+     * Immediate restart without the confirmation flow (KLRestartApi.restartNow()).
+     * A pending confirmation word is dropped: {@code /klrestart now} after an API
+     * restart gets a fresh prompt instead of reviving the old one.
+     *
+     * @return true — the sequence was started; false — a restart is already in
+     * progress or the pre-restart event cancelled it.
+     */
+    public boolean forceNow(String reasonLabel) {
+        manualReason = reasonLabel;
+        if (phase == Phase.RESTARTING) {
+            plugin.notifier().oneShot("already-restarting", Map.of());
+            return false;
+        }
+        pendingConfirmWord = null;
+        return startRestartSequence("manual");
+    }
+
     /** /klrestart now <word> */
     public boolean confirmNow(String word, String reasonLabel) {
         manualReason = reasonLabel;
@@ -275,8 +325,7 @@ public final class Orchestrator {
         }
         pendingConfirmWord = null;
         plugin.notifier().oneShot("confirm-done", Map.of());
-        startRestartSequence("manual");
-        return true;
+        return startRestartSequence("manual");
     }
 
     public boolean cancel() {
@@ -316,6 +365,10 @@ public final class Orchestrator {
             plugin.notifier().oneShot("nothing-to-skip", Map.of());
             return false;
         }
+        if (phase == Phase.RESTARTING) {
+            plugin.notifier().oneShot("already-restarting", Map.of());
+            return false;
+        }
         long now = nowSec();
         plugin.state().markSkipped(plan.key(), now);
         plugin.notifier().oneShot("skipped-manual", values(plan, now));
@@ -327,6 +380,10 @@ public final class Orchestrator {
     public boolean delay(long seconds) {
         if (plan == null) {
             plugin.notifier().oneShot("nothing-to-delay", Map.of());
+            return false;
+        }
+        if (phase == Phase.RESTARTING) {
+            plugin.notifier().oneShot("already-restarting", Map.of());
             return false;
         }
         if (seconds > plugin.config().delayLimitSec) {
@@ -413,7 +470,8 @@ public final class Orchestrator {
     }
 
     private void fireCancelled(String reason) {
-        Bukkit.getPluginManager().callEvent(new KLRestartCancelledEvent(plan.key(), reason));
+        Bukkit.getPluginManager().callEvent(new KLRestartCancelledEvent(
+                plan == null ? "manual" : plan.key(), reason));
     }
 
     private ZonedDateTime zdt(long epochSecond) {

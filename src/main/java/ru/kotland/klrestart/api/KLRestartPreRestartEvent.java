@@ -6,9 +6,11 @@ import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Fired before the restart chain is executed (scheduled or manual).
- * Cancelling the event cancels the restart: the plugin reports "cancelled",
- * schedules the next slot and fires {@link KLRestartCancelledEvent}.
+ * Fired before the restart chain is executed, for every trigger (scheduled slot,
+ * /klrestart now, API restartNow). Cancelling the event aborts the restart:
+ * {@link KLRestartCancelledEvent} is fired right after. For a cancelled
+ * scheduled slot the slot is consumed (next slot planned); for a cancelled
+ * manual start the pending scheduled slots are kept untouched.
  */
 public class KLRestartPreRestartEvent extends Event implements Cancellable {
 

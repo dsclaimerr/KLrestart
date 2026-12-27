@@ -94,11 +94,10 @@ public final class Config {
 
     public static Config load(File file, Logger logger) {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-        if (!file.exists() || yaml.get("config-version") == null) {
+        if (!file.exists()) {
             // saveDefaultConfig() normally copies the bundled resource before this point,
-            // but be robust: if the file is missing or has no config-version, seed it from
-            // the jar resource instead of writing an empty config (copyDefaults(true) with
-            // no setDefaults() would save an empty file).
+            // but be robust: if the file is missing, seed it from the jar resource instead
+            // of parsing an empty configuration.
             try (java.io.InputStream in = Config.class.getResourceAsStream("/config.yml")) {
                 if (in != null) {
                     java.nio.file.Files.copy(in, file.toPath(),
@@ -108,9 +107,12 @@ public final class Config {
             } catch (Exception e) {
                 logger.warning("Failed to seed config.yml from defaults: " + e.getMessage());
             }
-            if (yaml.get("config-version") == null) {
-                logger.warning("config.yml has no 'config-version'; using default values");
-            }
+        } else if (yaml.get("config-version") == null) {
+            // An existing file without config-version must NEVER be overwritten from the
+            // jar: it is the admin's file (older version or hand-edited). Load it as-is;
+            // every missing key falls back to the built-in default during parsing below.
+            logger.warning("config.yml has no 'config-version'; keeping the file as-is, "
+                    + "missing keys will use built-in defaults");
         }
 
         ZoneId zone = ZoneId.of("Europe/Moscow");

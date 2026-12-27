@@ -5,8 +5,17 @@ import org.bukkit.Server;
 import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventException;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.plugin.EventExecutor;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginLoader;
 import org.bukkit.plugin.PluginManager;
+import org.bukkit.plugin.RegisteredListener;
 import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +25,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 
 import ru.kotland.klrestart.KLrestartPlugin;
+import ru.kotland.klrestart.api.KLRestartPreRestartEvent;
 import ru.kotland.klrestart.config.Config;
 import ru.kotland.klrestart.config.Messages;
 import ru.kotland.klrestart.config.StateStore;
@@ -209,6 +219,38 @@ class OrchestratorTest {
         when(mockPlugin.logger()).thenReturn(testLogger);
         when(mockPlugin.getServer()).thenReturn(serverMock);
         when(mockPlugin.isEnabled()).thenReturn(true);
+        when(mockPlugin.getName()).thenReturn("KLrestart");
+
+        // MockBukkit's PluginManagerMock.registerEvents calls
+        // plugin.getPluginLoader().createRegisteredListeners(listener, plugin).
+        // Provide a mock PluginLoader so @EventHandler methods are actually scanned.
+        PluginLoader mockLoader = mock(PluginLoader.class);
+        when(mockLoader.createRegisteredListeners(any(Listener.class), any(Plugin.class)))
+                .thenAnswer(inv -> {
+                    Listener listener = inv.getArgument(0);
+                    Plugin plugin   = inv.getArgument(1);
+                    Map<Class<? extends Event>, Set<RegisteredListener>> result = new java.util.HashMap<>();
+                    for (Method m : listener.getClass().getMethods()) {
+                        EventHandler eh = m.getAnnotation(EventHandler.class);
+                        if (eh == null) continue;
+                        Class<?> eventClass = m.getParameterTypes()[0];
+                        if (!Event.class.isAssignableFrom(eventClass)) continue;
+                        result.put((Class<? extends Event>) eventClass,
+                                Set.of(new RegisteredListener(listener,
+                                        (l, e) -> {
+                                            try {
+                                                m.invoke(l, e);
+                                            } catch (IllegalAccessException ex) {
+                                                throw new EventException(ex);
+                                            } catch (java.lang.reflect.InvocationTargetException ex) {
+                                                throw new EventException(ex.getTargetException());
+                                            }
+                                        },
+                                        eh.priority(), plugin, eh.ignoreCancelled())));
+                    }
+                    return result;
+                });
+        when(mockPlugin.getPluginLoader()).thenReturn(mockLoader);
 
         orchestrator = new Orchestrator(mockPlugin);
     }
@@ -219,6 +261,14 @@ class OrchestratorTest {
 
     @AfterEach
     void teardown() {
+        // MockBukkit only cleans up listeners of plugins it knows about; our
+        // Mockito mockPlugin was never loaded, so its listeners linger in the
+        // static HandlerLists (KLRestartPreRestartEvent.HANDLERS) and would
+        // leak into the next test. Unregister them explicitly.
+        if (serverMock != null && mockPlugin != null) {
+            serverMock.getPluginManager().unregisterPluginEvents(mockPlugin);
+            serverMock.getPluginManager().clearEvents();
+        }
         MockBukkit.unmock();
     }
 
@@ -248,6 +298,19 @@ class OrchestratorTest {
         Field planField = Orchestrator.class.getDeclaredField("plan");
         planField.setAccessible(true);
         return (SlotPlanner.NextSlot) planField.get(orchestrator);
+    }
+
+    // Cancel any pending restart tasks so MockBukkit's unmock() does not run
+    // them and hit the unimplemented Bukkit.shutdown() (which would skip the test).
+    private void drainPendingTasks() throws Exception {
+        Field tasksField = Orchestrator.class.getDeclaredField("pendingTasks");
+        tasksField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<BukkitTask> tasks = (List<BukkitTask>) tasksField.get(orchestrator);
+        for (BukkitTask task : tasks) {
+            task.cancel();
+        }
+        tasks.clear();
     }
 
     // Helper to call delay
@@ -283,6 +346,37 @@ class OrchestratorTest {
         Method confirmNowMethod = Orchestrator.class.getDeclaredMethod("confirmNow", String.class, String.class);
         confirmNowMethod.setAccessible(true);
         return (boolean) confirmNowMethod.invoke(orchestrator, word, reason);
+    }
+
+    // Helper to force the orchestrator's phase via reflection (isolates a guard test)
+    private void setPhase(Orchestrator.Phase p) throws Exception {
+        Field phaseField = Orchestrator.class.getDeclaredField("phase");
+        phaseField.setAccessible(true);
+        phaseField.set(orchestrator, p);
+    }
+
+    // Helper to override a (final) Config field on the shared testConfig
+    private void setConfig(String field, Object value) throws Exception {
+        Field f = Config.class.getDeclaredField(field);
+        f.setAccessible(true);
+        f.set(testConfig, value);
+    }
+
+    // Helper to call the private executeRestartChain directly
+    private void callExecuteRestartChain() throws Exception {
+        Method m = Orchestrator.class.getDeclaredMethod("executeRestartChain");
+        m.setAccessible(true);
+        m.invoke(orchestrator);
+    }
+
+    // Register a listener that cancels every KLRestartPreRestartEvent on this server
+    private void registerPreRestartCanceller() {
+        serverMock.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onPreRestart(KLRestartPreRestartEvent e) {
+                e.setCancelled(true);
+            }
+        }, mockPlugin);
     }
 
     // ----------------------------------------------------------------------
@@ -590,7 +684,8 @@ class OrchestratorTest {
 
     @Test
     void configMigration() throws Exception {
-        // Old config without config-version should get defaults
+        // A versionless existing config is kept as-is (never re-seeded from the jar);
+        // every missing key falls back to the built-in default, so config-version stays 1.
         File configFile = tempDir.resolve("config.yml").toFile();
         String oldConfig = """
             time-zone: Europe/Moscow
@@ -601,9 +696,152 @@ class OrchestratorTest {
         java.nio.file.Files.writeString(configFile.toPath(), oldConfig);
 
         Config migratedConfig = Config.load(configFile, testLogger);
-        assertEquals(2, migratedConfig.configVersion);
+        assertEquals(1, migratedConfig.configVersion,
+                "a kept versionless file must stay at config-version 1 (default), not be bumped");
         assertEquals("Europe/Moscow", migratedConfig.zone.getId());
         assertFalse(migratedConfig.slots.isEmpty());
+    }
+
+    // ----------------------------------------------------------------------
+    // Audit fixes #2, #3, #5, #6 regression tests
+    // ----------------------------------------------------------------------
+
+    @Test
+    void forceNowBypassesConfirmAndRejectsWhenRestarting() throws Exception {
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+
+        // A confirmation flow is pending
+        assertTrue(callRequestNow("player:test"));
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+
+        // The API restart skips the confirmation flow entirely
+        assertTrue(orchestrator.forceNow("api"));
+        assertEquals(Orchestrator.Phase.RESTARTING, getPhase());
+        verify(mockNotifier).oneShot(eq("manual-started"), any(Map.class));
+
+        // The pending confirmation word was dropped: confirming now fails
+        assertFalse(callConfirmNow("confirm", "player:test"));
+        verify(mockNotifier).oneShot(eq("confirm-wrong"), any(Map.class));
+
+        // A further API restart while RESTARTING is rejected
+        assertFalse(orchestrator.forceNow("api"));
+        verify(mockNotifier).oneShot(eq("already-restarting"), any(Map.class));
+
+        // Drop the pending restart task so unmock() does not execute the chain
+        drainPendingTasks();
+    }
+
+    @Test
+    void preRestartCancelConsumesScheduledSlot() throws Exception {
+        // Plan the 03:00 slot today
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 2, 59, 55, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals("03:00", getPlan().slot().label());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+
+        registerPreRestartCanceller();
+
+        // Tick to the slot's epoch: the scheduled restart is aborted by the event
+        long slotEpoch = ZonedDateTime.of(2026, 12, 9, 3, 0, 0, 0, MOW).toEpochSecond();
+        onTick(slotEpoch);
+
+        // The scheduled slot was consumed: plan advanced, phase back to counting
+        assertEquals("12:00", getPlan().slot().label());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+        verify(mockNotifier).oneShot(eq("cancelled"), any(Map.class));
+        verify(mockNotifier, never()).oneShot(eq("manual-started"), any(Map.class));
+    }
+
+    @Test
+    void preRestartCancelKeepsManualPlan() throws Exception {
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals("12:00", getPlan().slot().label());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+
+        registerPreRestartCanceller();
+
+        // A cancelled manual restart leaves the pending schedule untouched
+        assertFalse(orchestrator.forceNow("api"));
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+        assertEquals("12:00", getPlan().slot().label());
+        verify(mockNotifier, never()).oneShot(eq("cancelled"), any(Map.class));
+        verify(mockNotifier, never()).oneShot(eq("manual-started"), any(Map.class));
+    }
+
+    @Test
+    void preRestartCancelWithNullPlanDoesNotThrow() throws Exception {
+        File cfg = tempDir.resolve("config-null.yml").toFile();
+        String emptyYaml = """
+            config-version: 1
+            time-zone: Europe/Moscow
+            schedule: []
+            thresholds:
+              - 5m
+            restart:
+              chain:
+                - restart
+              final-shutdown: true
+            """;
+        java.nio.file.Files.writeString(cfg.toPath(), emptyYaml);
+        Config nullPlanConfig = Config.load(cfg, testLogger);
+        StateStore nullPlanState = StateStore.load(tempDir.resolve("state-null.yml").toFile(), testLogger);
+        when(mockPlugin.config()).thenReturn(nullPlanConfig);
+        when(mockPlugin.state()).thenReturn(nullPlanState);
+        Orchestrator orch = new Orchestrator(mockPlugin);
+
+        Method initMethod = Orchestrator.class.getDeclaredMethod("init", long.class);
+        initMethod.setAccessible(true);
+        initMethod.invoke(orch, ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW).toEpochSecond());
+
+        registerPreRestartCanceller();
+
+        // A cancelled manual restart with a null plan must not throw an NPE
+        assertFalse(orch.forceNow("api"));
+    }
+
+    @Test
+    void skipAndDelayRejectedDuringRestarting() throws Exception {
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 9, 10, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+
+        // Force the RESTARTING phase to exercise the guards in isolation
+        setPhase(Orchestrator.Phase.RESTARTING);
+
+        assertFalse(callSkip());
+        assertEquals("12:00", getPlan().slot().label());
+        assertFalse(callDelay(600));
+        assertEquals("12:00", getPlan().slot().label());
+
+        verify(mockNotifier, times(2)).oneShot(eq("already-restarting"), any(Map.class));
+        verify(mockNotifier, never()).oneShot(eq("skipped-manual"), any(Map.class));
+        verify(mockNotifier, never()).oneShot(eq("delayed"), any(Map.class));
+    }
+
+    @Test
+    void restartChainDeadEndRecoversSchedule() throws Exception {
+        // No usable restart command and shutdown disabled: a dead end that must recover.
+        setConfig("restartChain", List.of());
+        setConfig("finalShutdown", false);
+
+        // Init far in the future so the planned slot is still ahead of the real clock.
+        ZonedDateTime start = ZonedDateTime.of(2027, 1, 1, 0, 0, 0, 0, MOW);
+        initOrchestrator(start.toEpochSecond());
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+        assertEquals("03:00", getPlan().slot().label());
+
+        // Simulate the restart chain running with no usable command.
+        setPhase(Orchestrator.Phase.RESTARTING);
+        callExecuteRestartChain();
+
+        // The failure is reported, the schedule is kept, and phase returns to counting.
+        verify(mockNotifier).oneShot(eq("restart-failed"), any(Map.class));
+        assertEquals(Orchestrator.Phase.COUNTING, getPhase());
+        assertEquals("03:00", getPlan().slot().label());
+        assertEquals(LocalDate.of(2027, 1, 1), getPlan().slotDate());
     }
 
     @Test
